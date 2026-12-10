@@ -172,6 +172,21 @@
       .theme-card { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-content: start; }
       .theme-card > h3, .theme-card > p, .theme-card > .preset-row, .theme-card > .row-flex, .theme-card > .active-line { grid-column: 1 / -1; }
     }
+    .sidebar { transition: margin-left .25s; }
+    body.side-closed .sidebar { margin-left: calc(-1 * var(--sidebar-w)); }
+    .side-toggle-zone { position: fixed; top: 50%; left: var(--sidebar-w); transform: translateY(-50%); width: 24px; height: 120px; display: flex; align-items: center; z-index: 40; transition: left .25s; }
+    .side-toggle { width: 22px; height: 56px; border: 1px solid var(--bd); border-left: none; border-radius: 0 10px 10px 0; background: var(--panel); color: var(--ac); cursor: pointer; opacity: 0; transition: opacity .3s; }
+    .side-toggle-zone:hover .side-toggle, .side-toggle-zone.near .side-toggle, .side-toggle:focus-visible { opacity: 1; }
+    .side-toggle.flash { animation: sideFlash 1.2s ease-in-out 3; }
+    @keyframes sideFlash { 0%, 100% { opacity: .1; } 50% { opacity: 1; box-shadow: 0 0 14px var(--ac); } }
+    body.side-closed .side-toggle-zone { left: 0; }
+    .toast { position: fixed; right: 20px; bottom: 20px; padding: 14px 18px; border-radius: 12px; background: var(--panel); color: var(--tx); border: 1px solid var(--err); z-index: 60; opacity: 0; transform: translateY(12px); pointer-events: none; transition: .3s; }
+    .toast.show { opacity: 1; transform: none; }
+    @media (max-width: 720px) {
+      body.side-closed .sidebar { margin-left: -64px; }
+      .side-toggle-zone { left: 64px; }
+    }
+    @media (hover: none) { .side-toggle { opacity: .6; } }
   </style>
 </head>
 <body>
@@ -183,6 +198,11 @@
     <div class="side-tabs" id="sideTabs"></div>
     <div class="powered">Purge</div>
   </aside>
+
+  <div class="side-toggle-zone" id="sideZone">
+    <button type="button" class="side-toggle" id="sideToggle" title="Hide or show sidebar"><i class="fas fa-chevron-left"></i></button>
+  </div>
+  <div class="toast" id="toast" role="alert"><i class="fas fa-triangle-exclamation"></i> No Proxy Server</div>
 
   <div class="main">
     <section id="view-home" class="view active">
@@ -599,6 +619,7 @@
     url = search(url, searchEngine.value);
     error.textContent = "";
     errorCode.textContent = "";
+    if (!(await ensureWisp())) return notifyNoServer();
     let tab = null;
     try {
       await registerSW();
@@ -627,6 +648,7 @@
     const val = urlInput.value.trim();
     if (!val) return;
     const url = search(val, searchEngine.value);
+    if (!(await ensureWisp())) return notifyNoServer();
     try {
       if (tab.isDirect) {
         tab.iframe.src = "about:blank";
@@ -757,10 +779,44 @@
       const t0 = performance.now();
       try { ws = new WebSocket(url); } catch (_) { finish(false, 0); return; }
       const timer = setTimeout(() => finish(false, Math.round(performance.now() - t0)), 4000);
-      ws.onopen = () => { clearTimeout(timer); finish(true, Math.round(performance.now() - t0)); };
+      ws.binaryType = "arraybuffer";
+      ws.onmessage = e => {
+        clearTimeout(timer);
+        const type = e.data instanceof ArrayBuffer ? new Uint8Array(e.data)[0] : null;
+        finish(type === 3 || type === 5, Math.round(performance.now() - t0));
+      };
+      ws.onclose = () => { clearTimeout(timer); finish(false, 0); };
       ws.onerror = () => { clearTimeout(timer); finish(false, Math.round(performance.now() - t0)); };
     });
   }
+  let manualWisp = null;
+  let wispCheck = null;
+  let checkedAt = 0;
+  let toastTimer = null;
+
+  function notifyNoServer() {
+    $("toast").classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $("toast").classList.remove("show"), 6000);
+  }
+
+  function selectWisp(w) {
+    if (activeWisp?.url !== w.url) controller = null;
+    activeWisp = w;
+    setActiveWispUrl(w.url);
+    document.querySelectorAll(".wisp-row").forEach((r, i) => r.classList.toggle("selected", wispList[i] === w));
+    $("activeWispLabel").textContent = w.name + " · " + w.url;
+  }
+
+  // resolves to true once a working server is selected
+  async function ensureWisp() {
+    let ok = await wispCheck;
+    if (ok && Date.now() - checkedAt < 60000) return true;
+    if (ok && (await probeWisp(activeWisp.url)).ok) { checkedAt = Date.now(); return true; }
+    rebuildWispList();
+    return wispCheck;
+  }
+
   function rebuildWispList() {
     const customs = loadCustomWisps();
     wispList = [...BUILTIN_WISPS, ...customs];
@@ -769,6 +825,7 @@
     setActiveWispUrl(activeWisp.url);
     const el = $("wispList");
     el.innerHTML = "";
+    const probes = [];
     wispList.forEach((w, idx) => {
       const row = document.createElement("div");
       row.className = "wisp-row" + (w.url === activeWisp.url ? " selected" : "");
@@ -779,24 +836,26 @@
       row.querySelector(".wisp-name").textContent = w.name;
       try { row.querySelector(".wisp-host").textContent = new URL(w.url).host; }
       catch (_) { row.querySelector(".wisp-host").textContent = w.url; }
-      row.onclick = () => {
-        activeWisp = w;
-        setActiveWispUrl(w.url);
-        controller = null;
-        document.querySelectorAll(".wisp-row").forEach((r, i) => r.classList.toggle("selected", i === idx));
-        $("activeWispLabel").textContent = w.name + " · " + w.url;
-      };
+      row.onclick = () => { manualWisp = w.url; checkedAt = 0; selectWisp(w); };
       el.appendChild(row);
       const dot = row.querySelector("[data-dot]");
       const lat = row.querySelector(".wisp-lat");
       dot.classList.add("ping");
-      probeWisp(w.url).then(({ ok, ms }) => {
+      probes.push(probeWisp(w.url).then(({ ok, ms }) => {
         dot.classList.remove("ping");
         dot.classList.add(ok ? "ok" : "fail");
         lat.textContent = ok ? ms + " ms" : "fail";
-      });
+        return { w, ok, ms };
+      }));
     });
     $("activeWispLabel").textContent = activeWisp.name + " · " + activeWisp.url;
+    wispCheck = Promise.all(probes).then(results => {
+      const working = results.filter(r => r.ok).sort((a, b) => a.ms - b.ms);
+      if (!working.length) { notifyNoServer(); return false; }
+      selectWisp((working.find(r => r.w.url === manualWisp) || working[0]).w);
+      checkedAt = Date.now();
+      return true;
+    });
   }
   $("addCustomWisp").onclick = () => {
     let url = ($("customWisp").value || "").trim();
@@ -984,6 +1043,23 @@
   $("wallClear").onclick = () => { $("wallUrl").value = ""; $("wallFile").value = ""; setTheme({ wall: "" }); };
   $("themeReset").onclick = () => { $("wallUrl").value = ""; $("wallFile").value = ""; setTheme(DEFAULT_THEME); };
   applyTheme();
+
+  const sideToggle = $("sideToggle");
+  const sideZone = $("sideZone");
+  sideToggle.onclick = () => {
+    const closed = document.body.classList.toggle("side-closed");
+    sideToggle.querySelector("i").className = "fas fa-chevron-" + (closed ? "right" : "left");
+    sideZone.classList.remove("near");
+    sideToggle.blur();
+    sideToggle.classList.remove("flash");
+    void sideToggle.offsetWidth; // restart the animation
+    sideToggle.classList.add("flash");
+  };
+  sideToggle.onanimationend = () => sideToggle.classList.remove("flash");
+  document.addEventListener("mousemove", e => {
+    const r = sideToggle.getBoundingClientRect();
+    sideZone.classList.toggle("near", Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < 100);
+  });
 
   rebuildWispList();
   renderFavs();
