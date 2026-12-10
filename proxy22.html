@@ -187,20 +187,69 @@
       .side-toggle-zone { left: 64px; }
     }
     @media (hover: none) { .side-toggle { opacity: .6; } }
+    /* top bar layout */
+    body { flex-direction: column; }
+    .main { flex: 1; min-height: 0; width: 100%; }
+    .sidebar { width: 100%; min-width: 0; height: 64px; flex-shrink: 0; flex-direction: row; align-items: center; padding: 0 16px; background: transparent; border: none; transition: margin-top .25s; }
+    .sidebar > .nav-item { flex-shrink: 0; }
+    .brand { font-size: 22px; font-weight: 700; color: var(--tx); }
+    .corner { background: color-mix(in srgb, var(--panel) 80%, transparent); }
+    .powered { display: none; }
+    .side-tabs { flex-direction: row; min-width: 0; margin: 0; overflow-x: auto; }
+    .side-tabs:not(:empty) { border: none; padding: 0; }
+    .side-tab .nav-item { max-width: 160px; }
+    body.side-closed .sidebar { margin: -64px 0 0; }
+    .side-toggle-zone, body.side-closed .side-toggle-zone { left: 50%; top: 64px; width: 120px; height: 24px; transform: translateX(-50%); justify-content: center; align-items: flex-start; transition: top .25s; }
+    body.side-closed .side-toggle-zone { top: 0; }
+    .side-toggle { width: 56px; height: 22px; border: 1px solid var(--bd); border-top: none; border-radius: 0 0 10px 10px; }
+
+    #view-home { position: relative; isolation: isolate; background: transparent; }
+    #view-home .logo { font-family: "Great Vibes", cursive; font-size: clamp(72px, 14vw, 170px); font-weight: 400; letter-spacing: 0; line-height: 1.2; background: none; -webkit-text-fill-color: currentColor; color: var(--tx); margin-bottom: 20px; }
+    #view-home .search-bar { width: min(820px, 100%); height: 80px; border-radius: 40px; border: none; background: var(--panel); margin: 0; padding: 0 18px 0 28px; }
+    #view-home .launch-btn { width: 44px; height: 44px; padding: 0; border-radius: 50%; flex-shrink: 0; }
+    .tray { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: min(630px, 90%); padding: 10px 16px 14px; background: var(--panel); border-radius: 0 0 40px 40px; margin-bottom: 28px; }
+    .tray button { flex: 1; white-space: nowrap; padding: 10px; border: none; border-radius: 12px; background: none; color: var(--tx2); cursor: pointer; font-size: 14px; }
+    .tray button:hover { color: var(--tx); background: color-mix(in srgb, var(--tx) 7%, transparent); }
+    .clouds { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+    .clouds i { position: absolute; width: 120px; height: 38px; border-radius: 40px; background: var(--tx); opacity: .09; animation: drift 14s ease-in-out infinite alternate; }
+    .clouds i::before { content: ""; position: absolute; width: 60px; height: 60px; border-radius: 50%; background: inherit; left: 28px; top: -24px; }
+    .clouds i:nth-child(1) { top: 12%; left: 22%; scale: .5; }
+    .clouds i:nth-child(2) { top: 28%; right: 12%; }
+    .clouds i:nth-child(3) { bottom: 12%; right: 28%; scale: 1.2; animation-delay: -6s; }
+    .clouds i:nth-child(4) { bottom: 28%; left: 10%; scale: .7; animation-delay: -9s; }
+    @keyframes drift { to { transform: translateX(50px); } }
+    /* tidier top bar, smaller title */
+    #view-home .logo { font-size: clamp(56px, 9vw, 112px); }
+    .sidebar { gap: 4px; padding: 0 20px; border-bottom: 1px solid var(--bd); }
+    .sidebar .nav-item { height: 38px; padding: 0 14px; gap: 8px; border-radius: 10px; font-size: 13px; line-height: 1; }
+    .sidebar .nav-item.active { background: color-mix(in srgb, var(--tx) 10%, transparent); color: var(--tx); }
+    .sidebar .brand { font-size: 18px; margin-right: 14px; padding: 0 8px; }
+    .sidebar .brand.active { background: transparent; }
+    .sidebar .corner { width: 38px; padding: 0; justify-content: center; margin-left: auto; }
+    .side-tabs { gap: 6px; scrollbar-width: none; }
+    .side-tabs:not(:empty) { margin-left: 10px; padding-left: 12px; border-left: 1px solid var(--bd); }
+    .side-tab { border: 1px solid var(--bd); border-radius: 10px; }
+    .side-tab .nav-item { height: 32px; max-width: 150px; padding: 0 10px; }
+    .side-tab .tab-close { margin-right: 6px; }
+    .sidebar .brand img { height: 30px; width: auto; }
+    #view-home .logo { margin: calc(7vh + 28px) 0 16px; }
+    #view-home .search-bar { width: min(640px, 100%); height: 60px; padding: 0 12px 0 22px; flex-shrink: 0; }
+    #view-home .launch-btn { width: 36px; height: 36px; }
+    .tray { width: min(500px, 90%); padding: 6px 12px 10px; border-radius: 0 0 30px 30px; }
+    .tray button { padding: 8px; font-size: 13px; }
+    .back-btn { align-self: flex-start; flex-shrink: 0; margin-bottom: 12px; padding: 7px 14px; border: 1px solid var(--bd); border-radius: 10px; background: var(--panel); color: var(--tx); cursor: pointer; font-size: 13px; white-space: nowrap; }
+    .browser-bar .back-btn { align-self: center; width: auto; margin: 0 4px 0 0; }
   </style>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" />
 </head>
 <body>
   <aside class="sidebar">
-    <button class="nav-item active" data-view="home"><i class="fas fa-home"></i><span>Home</span></button>
-    <button class="nav-item" data-view="games"><i class="fas fa-gamepad"></i><span>Games</span></button>
-    <button class="nav-item" data-view="themes"><i class="fas fa-palette"></i><span>Themes</span></button>
-    <button class="nav-item" data-view="settings"><i class="fas fa-gear"></i><span>Settings</span></button>
+    <button class="nav-item brand active" data-view="home" title="Home"><img src="data:image/png;base64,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" alt="" /><span>Purge</span></button>
     <div class="side-tabs" id="sideTabs"></div>
-    <div class="powered">Purge</div>
   </aside>
 
   <div class="side-toggle-zone" id="sideZone">
-    <button type="button" class="side-toggle" id="sideToggle" title="Hide or show sidebar"><i class="fas fa-chevron-left"></i></button>
+    <button type="button" class="side-toggle" id="sideToggle" title="Hide or show top bar"><i class="fas fa-chevron-up"></i></button>
   </div>
   <div class="toast" id="toast" role="alert"><i class="fas fa-triangle-exclamation"></i> No Proxy Server</div>
 
@@ -211,14 +260,21 @@
         <i class="fas fa-search"></i>
         <input id="sj-address" type="text" placeholder="Search or enter URL..." autocomplete="off" />
         <input id="sj-search-engine" value="https://www.google.com/search?q=%s" type="hidden" />
-        <button type="submit" class="launch-btn">Launch</button>
+        <button type="submit" class="launch-btn" title="Go"><i class="fas fa-arrow-right"></i></button>
       </form>
+      <div class="tray">
+        <button type="button" data-goto="games"><i class="fas fa-gamepad"></i> Games</button>
+        <button type="button" data-goto="themes"><i class="fas fa-palette"></i> Themes</button>
+        <button type="button" data-goto="settings"><i class="fas fa-gear"></i> Settings</button>
+        <button type="button" id="aboutBlankBtn"><i class="fas fa-up-right-from-square"></i> About:Blank</button>
+      </div>
+      <div class="clouds" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div class="fav-grid" id="favGrid"></div>
-      <button type="button" class="about-blank-btn" id="aboutBlankBtn">Open in About:Blank</button>
       <div class="err"><p id="sj-error"></p><pre id="sj-error-code"></pre></div>
     </section>
 
     <section id="view-games" class="view">
+      <button type="button" class="back-btn" title="Back to home"><i class="fas fa-chevron-left"></i> Back</button>
       <div class="page-head">
         <h2><i class="fas fa-gamepad" style="color:var(--ac);margin-right:8px;"></i>Games</h2>
         <input id="gamesSearch" type="search" placeholder="Search games…" />
@@ -231,6 +287,7 @@
     </section>
 
     <section id="view-themes" class="view">
+      <button type="button" class="back-btn" title="Back to home"><i class="fas fa-chevron-left"></i> Back</button>
       <div class="page-head"><h2><i class="fas fa-palette" style="color:var(--ac);margin-right:8px;"></i>Themes</h2></div>
       <div class="settings-card theme-card">
         <h3><i class="fas fa-palette"></i> Theme</h3>
@@ -252,6 +309,7 @@
     </section>
 
     <section id="view-settings" class="view">
+      <button type="button" class="back-btn" title="Back to home"><i class="fas fa-chevron-left"></i> Back</button>
       <div class="page-head"><h2><i class="fas fa-gear" style="color:var(--ac);margin-right:8px;"></i>Settings</h2></div>
       <div class="settings-card">
         <h3><i class="fas fa-network-wired"></i> Wisp Server</h3>
@@ -270,6 +328,7 @@
         <button class="new-tab-btn" id="newTabBtn" title="New Tab"><i class="fas fa-plus"></i></button>
       </div>
       <div class="browser-bar">
+        <button type="button" class="back-btn" title="Back to home"><i class="fas fa-chevron-left"></i> Back</button>
         <button type="button" id="frameBack" title="Back"><i class="fas fa-arrow-left"></i></button>
         <button type="button" id="frameForward" title="Forward"><i class="fas fa-arrow-right"></i></button>
         <button type="button" id="frameReload" title="Reload"><i class="fas fa-rotate"></i></button>
@@ -973,7 +1032,7 @@
     Sunset:   { bg: "#160b14", panel: "#2a1522", ac: "#fb923c", tx: "#fff4e8" },
     Grape:    { bg: "#0d0716", panel: "#1c1030", ac: "#c084fc", tx: "#f6efff" }
   };
-  const DEFAULT_THEME = { ...PRESETS.Midnight, wall: "", dim: 0.4 };
+  const DEFAULT_THEME = { ...PRESETS.Mono, wall: "", dim: 0.4 };
   let theme = { ...DEFAULT_THEME };
   try { Object.assign(theme, JSON.parse(localStorage.getItem(LS_THEME) || "{}")); } catch (_) {}
 
@@ -1044,11 +1103,13 @@
   $("themeReset").onclick = () => { $("wallUrl").value = ""; $("wallFile").value = ""; setTheme(DEFAULT_THEME); };
   applyTheme();
 
+  document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => showView(b.dataset.goto));
+  document.querySelectorAll(".back-btn").forEach(b => b.onclick = () => showView("home"));
   const sideToggle = $("sideToggle");
   const sideZone = $("sideZone");
   sideToggle.onclick = () => {
     const closed = document.body.classList.toggle("side-closed");
-    sideToggle.querySelector("i").className = "fas fa-chevron-" + (closed ? "right" : "left");
+    sideToggle.querySelector("i").className = "fas fa-chevron-" + (closed ? "down" : "up");
     sideZone.classList.remove("near");
     sideToggle.blur();
     sideToggle.classList.remove("flash");
