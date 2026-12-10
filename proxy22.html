@@ -60,7 +60,7 @@
     .game-card:hover { transform: translateY(-3px); border-color: rgba(165,180,252,0.3); }
     .game-card img { width: 100%; aspect-ratio: 1; object-fit: cover; background: color-mix(in srgb, var(--card), var(--tx) 5%); display: block; }
     .game-card span { display: block; padding: 10px; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #view-settings { padding: 28px 32px; overflow: auto; }
+    #view-settings, #view-themes { padding: 28px 32px; overflow: auto; }
     .settings-card { background: var(--panel); border: 1px solid var(--bd); border-radius: 16px; padding: 20px 22px; max-width: 640px; margin-bottom: 16px; }
     .settings-card h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
     .settings-card h3 i { color: var(--ac); }
@@ -167,12 +167,18 @@
     .theme-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-size: 13px; color: var(--tx2); }
     .theme-field input[type=color] { width: 48px; height: 30px; border: none; background: none; cursor: pointer; }
     .theme-field input[type=text] { width: 220px; max-width: 60%; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--bd); background: var(--bg); color: var(--tx); }
+    .theme-card { max-width: 900px; flex-shrink: 0; }
+    @media (min-width: 900px) {
+      .theme-card { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-content: start; }
+      .theme-card > h3, .theme-card > p, .theme-card > .preset-row, .theme-card > .row-flex, .theme-card > .active-line { grid-column: 1 / -1; }
+    }
   </style>
 </head>
 <body>
   <aside class="sidebar">
     <button class="nav-item active" data-view="home"><i class="fas fa-home"></i><span>Home</span></button>
     <button class="nav-item" data-view="games"><i class="fas fa-gamepad"></i><span>Games</span></button>
+    <button class="nav-item" data-view="themes"><i class="fas fa-palette"></i><span>Themes</span></button>
     <button class="nav-item" data-view="settings"><i class="fas fa-gear"></i><span>Settings</span></button>
     <div class="side-tabs" id="sideTabs"></div>
     <div class="powered">Purge</div>
@@ -204,6 +210,27 @@
       <div class="games-grid" id="gamesGrid"></div>
     </section>
 
+    <section id="view-themes" class="view">
+      <div class="page-head"><h2><i class="fas fa-palette" style="color:var(--ac);margin-right:8px;"></i>Themes</h2></div>
+      <div class="settings-card theme-card">
+        <h3><i class="fas fa-palette"></i> Theme</h3>
+        <p class="hint">Pick a preset or make your own. Changes save in this browser.</p>
+        <div class="preset-row" id="presetRow"></div>
+        <label class="theme-field">Background color <input type="color" data-theme-key="bg" /></label>
+        <label class="theme-field">Panel color <input type="color" data-theme-key="panel" /></label>
+        <label class="theme-field">Accent color <input type="color" data-theme-key="ac" /></label>
+        <label class="theme-field">Text color <input type="color" data-theme-key="tx" /></label>
+        <label class="theme-field">Wallpaper image link <input type="text" id="wallUrl" placeholder="https://…" /></label>
+        <label class="theme-field">Or upload an image <input type="file" id="wallFile" accept="image/*" /></label>
+        <label class="theme-field">Darken wallpaper <input type="range" data-theme-key="dim" min="0" max="0.85" step="0.05" /></label>
+        <div class="row-flex">
+          <button type="button" class="btn ghost" id="wallClear">Remove wallpaper</button>
+          <button type="button" class="btn ghost" id="themeReset">Reset theme</button>
+        </div>
+        <div class="active-line" id="themeNote"></div>
+      </div>
+    </section>
+
     <section id="view-settings" class="view">
       <div class="page-head"><h2><i class="fas fa-gear" style="color:var(--ac);margin-right:8px;"></i>Settings</h2></div>
       <div class="settings-card">
@@ -215,25 +242,6 @@
           <button type="button" class="btn" id="addCustomWisp">Add</button>
         </div>
         <div class="active-line">Active: <strong id="activeWispLabel">—</strong></div>
-      </div>
-
-      <div class="settings-card">
-        <h3><i class="fas fa-palette"></i> Theme</h3>
-        <p class="hint">Pick a preset or make your own. Changes save in this browser.</p>
-        <div class="preset-row" id="presetRow"></div>
-        <label class="theme-field">Background color <input type="color" data-theme-key="bg" /></label>
-        <label class="theme-field">Panel color <input type="color" data-theme-key="panel" /></label>
-        <label class="theme-field">Accent color <input type="color" data-theme-key="ac" /></label>
-        <label class="theme-field">Text color <input type="color" data-theme-key="tx" /></label>
-        <label class="theme-field">Home title text <input type="text" data-theme-key="title" maxlength="30" /></label>
-        <label class="theme-field">Wallpaper image link <input type="text" id="wallUrl" placeholder="https://…" /></label>
-        <label class="theme-field">Or upload an image <input type="file" id="wallFile" accept="image/*" /></label>
-        <label class="theme-field">Darken wallpaper <input type="range" data-theme-key="dim" min="0" max="0.85" step="0.05" /></label>
-        <div class="row-flex">
-          <button type="button" class="btn ghost" id="wallClear">Remove wallpaper</button>
-          <button type="button" class="btn ghost" id="themeReset">Reset theme</button>
-        </div>
-        <div class="active-line" id="themeNote"></div>
       </div>
     </section>
 
@@ -906,7 +914,7 @@
     Sunset:   { bg: "#160b14", panel: "#2a1522", ac: "#fb923c", tx: "#fff4e8" },
     Grape:    { bg: "#0d0716", panel: "#1c1030", ac: "#c084fc", tx: "#f6efff" }
   };
-  const DEFAULT_THEME = { ...PRESETS.Midnight, title: "Purge", wall: "", dim: 0.4 };
+  const DEFAULT_THEME = { ...PRESETS.Midnight, wall: "", dim: 0.4 };
   let theme = { ...DEFAULT_THEME };
   try { Object.assign(theme, JSON.parse(localStorage.getItem(LS_THEME) || "{}")); } catch (_) {}
 
@@ -924,9 +932,6 @@
       "--dim": theme.wall ? theme.dim : 0
     };
     Object.entries(vars).forEach(([k, v]) => root.setProperty(k, v));
-    document.querySelector(".logo").textContent = theme.title;
-    document.querySelector(".powered").textContent = theme.title;
-    document.title = theme.title || "Purge";
     document.querySelectorAll("[data-theme-key]").forEach(el => el.value = theme[el.dataset.themeKey]);
   }
 
