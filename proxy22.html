@@ -334,15 +334,52 @@
     <section id="view-settings" class="view">
       <button type="button" class="back-btn" title="Back to home"><i class="fas fa-chevron-left"></i> Back</button>
       <div class="page-head"><h2><i class="fas fa-gear" style="color:var(--ac);margin-right:8px;"></i>Settings</h2></div>
+
       <div class="settings-card">
         <h3><i class="fas fa-network-wired"></i> Wisp Server</h3>
-        <p class="hint">Used only for the browser proxy. Games load directly (Axiom style).</p>
+        <p class="hint">Used only for the browser proxy. Games load directly (Axiom style). Servers are probed for latency; the fastest working one is preferred unless you pick one manually.</p>
         <div class="wisp-list" id="wispList"></div>
         <div class="row-flex">
           <input id="customWisp" type="text" placeholder="wss://your-server.com/wisp/" spellcheck="false" />
           <button type="button" class="btn" id="addCustomWisp">Add</button>
         </div>
         <div class="active-line">Active: <strong id="activeWispLabel">—</strong></div>
+        <div class="row-flex" style="margin-top:12px">
+          <button type="button" class="btn ghost" id="refreshWisps">Re-check all servers</button>
+          <button type="button" class="btn ghost" id="autoBestWisp">Pick fastest</button>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <h3><i class="fas fa-magnifying-glass"></i> Search Engine</h3>
+        <p class="hint">Used when you type a query instead of a full URL.</p>
+        <div class="preset-row" id="searchEngineRow" style="margin-bottom:12px"></div>
+        <div class="row-flex">
+          <input id="customSearchEngine" type="text" placeholder="https://example.com/search?q=%s" spellcheck="false" />
+          <button type="button" class="btn" id="setCustomSearch">Set</button>
+        </div>
+        <div class="active-line">Current: <strong id="activeSearchLabel">Google</strong></div>
+      </div>
+
+      <div class="settings-card">
+        <h3><i class="fas fa-sliders"></i> Behavior</h3>
+        <p class="hint">Extra options for how Purge behaves.</p>
+        <label class="theme-field" style="cursor:pointer">
+          <span>Open links in new tab by default</span>
+          <input type="checkbox" id="optNewTab" style="width:18px;height:18px;accent-color:var(--ac)" />
+        </label>
+        <label class="theme-field" style="cursor:pointer">
+          <span>Remember last view / tabs across reloads</span>
+          <input type="checkbox" id="optRestore" style="width:18px;height:18px;accent-color:var(--ac)" checked />
+        </label>
+        <label class="theme-field" style="cursor:pointer">
+          <span>Show toast when no proxy is available</span>
+          <input type="checkbox" id="optToast" style="width:18px;height:18px;accent-color:var(--ac)" checked />
+        </label>
+        <div class="row-flex" style="margin-top:14px">
+          <button type="button" class="btn ghost" id="clearFavs">Reset favorites</button>
+          <button type="button" class="btn ghost" id="clearAllData">Clear all local data</button>
+        </div>
       </div>
     </section>
 
@@ -400,6 +437,12 @@
     { name: "PGIS Oregon", url: "wss://pgis-wisp-4.onrender.com/" },
     { name: "PeteZah Games", url: "wss://petezahgames.com/wisp/" },
     { name: "Bare Server (YT)", url: "wss://bare-server.fly.dev/wisp/" },
+    // CloudFront / CDN Wisp endpoints
+    { name: "CF d3jjkrc6", url: "wss://d3jjkrc6c2xnpm.cloudfront.net/wisp/" },
+    { name: "CF d32e9m8h", url: "wss://d32e9m8hriznot.cloudfront.net/wisp/" },
+    { name: "CF dmw3f3bi", url: "wss://dmw3f3bi1nqmn.cloudfront.net/wisp/" },
+    { name: "CF duce4m91", url: "wss://duce4m91eypey.cloudfront.net/wisp/" },
+    { name: "CF d3aub3gx", url: "wss://d3aub3gxhy4br7.cloudfront.net/wisp/" },
   ];
 
   const LS_WISP = "purge:wisp";
@@ -1193,6 +1236,106 @@
     const r = sideToggle.getBoundingClientRect();
     sideZone.classList.toggle("near", Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < 100);
   });
+
+  // ── Search engine settings ──────────────────────────────────────────────
+  const LS_SEARCH = "purge:searchEngine";
+  const SEARCH_PRESETS = [
+    { name: "Google",     url: "https://www.google.com/search?q=%s" },
+    { name: "DuckDuckGo", url: "https://duckduckgo.com/?q=%s" },
+    { name: "Bing",       url: "https://www.bing.com/search?q=%s" },
+    { name: "Yahoo",      url: "https://search.yahoo.com/search?p=%s" },
+    { name: "Startpage",  url: "https://www.startpage.com/sp/search?query=%s" },
+    { name: "Brave",      url: "https://search.brave.com/search?q=%s" },
+  ];
+
+  function getSearchEngine() {
+    try { return localStorage.getItem(LS_SEARCH) || SEARCH_PRESETS[0].url; }
+    catch (_) { return SEARCH_PRESETS[0].url; }
+  }
+  function setSearchEngine(url, label) {
+    try { localStorage.setItem(LS_SEARCH, url); } catch (_) {}
+    searchEngine.value = url;
+    const known = SEARCH_PRESETS.find(p => p.url === url);
+    $("activeSearchLabel").textContent = label || (known ? known.name : "Custom");
+  }
+
+  // Apply saved search engine on load
+  setSearchEngine(getSearchEngine());
+
+  SEARCH_PRESETS.forEach(p => {
+    const b = document.createElement("div");
+    b.className = "preset";
+    b.textContent = p.name;
+    b.onclick = () => setSearchEngine(p.url, p.name);
+    $("searchEngineRow").appendChild(b);
+  });
+  $("setCustomSearch").onclick = () => {
+    let u = ($("customSearchEngine").value || "").trim();
+    if (!u) return;
+    if (!u.includes("%s")) u += (u.includes("?") ? "&" : "?") + "q=%s";
+    setSearchEngine(u, "Custom");
+    $("customSearchEngine").value = "";
+  };
+
+  // ── Behavior toggles ────────────────────────────────────────────────────
+  const LS_OPTS = "purge:opts";
+  let opts = { newTab: false, restore: true, toast: true };
+  try { Object.assign(opts, JSON.parse(localStorage.getItem(LS_OPTS) || "{}")); } catch (_) {}
+
+  function saveOpts() {
+    try { localStorage.setItem(LS_OPTS, JSON.stringify(opts)); } catch (_) {}
+  }
+
+  $("optNewTab").checked = !!opts.newTab;
+  $("optRestore").checked = opts.restore !== false;
+  $("optToast").checked = opts.toast !== false;
+
+  $("optNewTab").onchange = () => { opts.newTab = $("optNewTab").checked; saveOpts(); };
+  $("optRestore").onchange = () => { opts.restore = $("optRestore").checked; saveOpts(); };
+  $("optToast").onchange = () => { opts.toast = $("optToast").checked; saveOpts(); };
+
+  // Patch notifyNoServer to respect the toast option
+  const _origNotify = notifyNoServer;
+  notifyNoServer = function () {
+    if (opts.toast === false) return;
+    _origNotify();
+  };
+
+  // Patch restoreState to respect the restore option
+  const _origRestore = restoreState;
+  restoreState = async function () {
+    if (opts.restore === false) {
+      try { sessionStorage.removeItem(SS_STATE); } catch (_) {}
+      return;
+    }
+    return _origRestore();
+  };
+
+  $("clearFavs").onclick = () => {
+    if (confirm("Reset favorites to the defaults?")) {
+      try { localStorage.removeItem(LS_FAVS); } catch (_) {}
+      renderFavs();
+    }
+  };
+  $("clearAllData").onclick = () => {
+    if (confirm("Clear all Purge data (wisps, favorites, theme, settings)?")) {
+      ["purge:wisp","purge:customWisps","purge:favs","purge:theme","purge:searchEngine","purge:opts","purge:restore","purge:manual"]
+        .forEach(k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (_) {} });
+      location.reload();
+    }
+  };
+
+  // Extra wisp controls
+  $("refreshWisps").onclick = () => {
+    checkedAt = 0;
+    rebuildWispList();
+  };
+  $("autoBestWisp").onclick = async () => {
+    checkedAt = 0;
+    manualWisp = null;
+    try { sessionStorage.removeItem(SS_MANUAL); } catch (_) {}
+    rebuildWispList();
+  };
 
   rebuildWispList();
   renderFavs();
