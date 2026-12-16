@@ -262,6 +262,59 @@
     /* same chip size for every tab; room for letters like g and y */
     .side-tab .nav-item { min-width: 120px; justify-content: center; }
     .side-tab span { line-height: 1.6; }
+
+    /* settings: everything visible at once, no scrolling */
+    #view-settings { padding: 12px 24px 20px; overflow: auto; }
+    .settings-top { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; flex-shrink: 0; }
+    .settings-top h2 { font-size: 22px; font-weight: 600; }
+    .settings-top .back-btn { align-self: center; margin: 0; background: var(--card); border: 1px solid var(--bd); color: var(--tx2); border-radius: 10px; height: 36px; padding: 0 14px; font-size: 13px; cursor: pointer; }
+    .settings-top .back-btn:hover { color: var(--tx); }
+    .settings-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; flex: 1; min-height: 0; align-items: stretch; }
+    .settings-grid .settings-card { max-width: none; margin: 0; padding: 18px 20px; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+    .settings-grid .settings-card h3 { font-size: 16px; margin-bottom: 4px; }
+    .settings-grid .wisp-list { flex: 1; min-height: 90px; max-height: none; }
+    .settings-grid .preset-row { margin-bottom: 12px; }
+    .settings-grid .preset { padding: 9px 14px; font-weight: 500; }
+    .settings-grid .preset:hover { background: rgba(255,255,255,0.04); }
+    .settings-grid .preset.selected { background: rgba(165,180,252,0.14); border-color: var(--ac2); color: var(--ac); }
+    .toggle-row { cursor: pointer; padding: 12px 14px; border: 1px solid var(--bd); border-radius: 12px; background: var(--card); margin-bottom: 10px; }
+    .toggle-row:hover { border-color: rgba(165,180,252,0.25); }
+    .toggle-row span { color: var(--tx); font-weight: 500; }
+    input.switch { appearance: none; -webkit-appearance: none; width: 44px; height: 24px; border-radius: 999px; background: #2a2a38; position: relative; cursor: pointer; flex-shrink: 0; transition: background .2s; border: none; }
+    input.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }
+    input.switch:checked { background: var(--ac2); }
+    input.switch:checked::after { transform: translateX(20px); }
+    .settings-grid .btn { flex: 1; }
+    @media (max-width: 1000px) {
+      .settings-grid { grid-template-columns: 1fr; flex: none; }
+      .settings-grid .wisp-list { max-height: 240px; flex: none; }
+    }
+
+    /* ── transitions & animations ── */
+    @keyframes viewIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    @keyframes cardIn { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+    @keyframes rowIn  { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+    @keyframes rowOut { to { opacity: 0; transform: translateX(14px) scale(.97); max-height: 0; padding-top: 0; padding-bottom: 0; margin: 0; } }
+    @keyframes frameIn { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
+    .view.active { animation: viewIn .3s cubic-bezier(.2,.7,.2,1); }
+    #sj-frame-wrapper.open { animation: frameIn .25s ease; }
+    .settings-grid .settings-card { animation: cardIn .45s cubic-bezier(.2,.7,.2,1) both; transition: border-color .2s, transform .2s, box-shadow .2s; }
+    .settings-grid .settings-card:nth-child(2) { animation-delay: .07s; }
+    .settings-grid .settings-card:nth-child(3) { animation-delay: .14s; }
+    .settings-grid .settings-card:hover { border-color: rgba(165,180,252,0.18); }
+    .nav-item, .btn, .preset, .wisp-row, .back-btn, .launch-btn, .about-blank-btn, .toggle-row { transition: background .2s, color .2s, border-color .2s, transform .15s, box-shadow .2s; }
+    .fav-icon, .game-card { transition: transform .2s, border-color .2s; }
+    .btn:hover, .launch-btn:hover { transform: translateY(-1px); }
+    .btn:active, .launch-btn:active, .preset:active, .nav-item:active { transform: scale(.97); }
+    .wisp-row { animation: rowIn .3s ease both; }
+    .wisp-row.removing { animation: rowOut .22s ease forwards; pointer-events: none; overflow: hidden; }
+    .wisp-remove { width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; border: none; background: transparent; color: var(--tx3); font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; opacity: .55; transition: background .2s, color .2s, opacity .2s, transform .2s; }
+    .wisp-row:hover .wisp-remove, .wisp-remove:focus-visible { opacity: 1; }
+    .wisp-remove:hover { background: rgba(248,113,113,0.18); color: var(--err); transform: rotate(90deg); }
+    .dot { transition: background .3s; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+    }
   </style>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" />
 </head>
@@ -332,19 +385,22 @@
     </section>
 
     <section id="view-settings" class="view">
-      <button type="button" class="back-btn" title="Back to home"><i class="fas fa-chevron-left"></i> Back</button>
-      <div class="page-head"><h2><i class="fas fa-gear" style="color:var(--ac);margin-right:8px;"></i>Settings</h2></div>
+      <div class="settings-top">
+        <button type="button" class="back-btn" title="Back to home"><i class="fas fa-chevron-left"></i> Back</button>
+        <h2><i class="fas fa-gear" style="color:var(--ac);margin-right:8px;"></i>Settings</h2>
+      </div>
+      <div class="settings-grid">
 
       <div class="settings-card">
         <h3><i class="fas fa-network-wired"></i> Wisp Server</h3>
-        <p class="hint">Used only for the browser proxy. Games load directly (Axiom style). Servers are probed for latency; the fastest working one is preferred unless you pick one manually.</p>
+        <p class="hint">Used by the browser proxy. The fastest working server is picked automatically unless you choose one.</p>
         <div class="wisp-list" id="wispList"></div>
         <div class="row-flex">
           <input id="customWisp" type="text" placeholder="wss://your-server.com/wisp/" spellcheck="false" />
           <button type="button" class="btn" id="addCustomWisp">Add</button>
         </div>
         <div class="active-line">Active: <strong id="activeWispLabel">—</strong></div>
-        <div class="row-flex" style="margin-top:12px">
+        <div class="row-flex" style="margin-top:10px">
           <button type="button" class="btn ghost" id="refreshWisps">Re-check all servers</button>
           <button type="button" class="btn ghost" id="autoBestWisp">Pick fastest</button>
         </div>
@@ -364,22 +420,23 @@
       <div class="settings-card">
         <h3><i class="fas fa-sliders"></i> Behavior</h3>
         <p class="hint">Extra options for how Purge behaves.</p>
-        <label class="theme-field" style="cursor:pointer">
+        <label class="theme-field toggle-row">
           <span>Open links in new tab by default</span>
-          <input type="checkbox" id="optNewTab" style="width:18px;height:18px;accent-color:var(--ac)" />
+          <input type="checkbox" class="switch" id="optNewTab" />
         </label>
-        <label class="theme-field" style="cursor:pointer">
+        <label class="theme-field toggle-row">
           <span>Remember last view / tabs across reloads</span>
-          <input type="checkbox" id="optRestore" style="width:18px;height:18px;accent-color:var(--ac)" checked />
+          <input type="checkbox" class="switch" id="optRestore" checked />
         </label>
-        <label class="theme-field" style="cursor:pointer">
+        <label class="theme-field toggle-row">
           <span>Show toast when no proxy is available</span>
-          <input type="checkbox" id="optToast" style="width:18px;height:18px;accent-color:var(--ac)" checked />
+          <input type="checkbox" class="switch" id="optToast" checked />
         </label>
         <div class="row-flex" style="margin-top:14px">
           <button type="button" class="btn ghost" id="clearFavs">Reset favorites</button>
           <button type="button" class="btn ghost" id="clearAllData">Clear all local data</button>
         </div>
+      </div>
       </div>
     </section>
 
@@ -1000,6 +1057,29 @@
         <span class="wisp-name"></span>
         <span class="wisp-host"></span>
         <span class="wisp-lat">—</span>`;
+      row.style.animationDelay = Math.min(idx * 35, 350) + "ms";
+      if (customs.some(c => c.url === w.url)) {
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.className = "wisp-remove";
+        rm.title = "Remove this server";
+        rm.setAttribute("aria-label", "Remove " + w.name);
+        rm.innerHTML = '<i class="fas fa-xmark"></i>';
+        rm.onclick = ev => {
+          ev.stopPropagation();
+          row.classList.add("removing");
+          setTimeout(() => {
+            saveCustomWisps(loadCustomWisps().filter(c => c.url !== w.url));
+            if (manualWisp === w.url) {
+              manualWisp = null;
+              try { sessionStorage.removeItem(SS_MANUAL); } catch (_) {}
+            }
+            checkedAt = 0;
+            rebuildWispList();
+          }, 220);
+        };
+        row.appendChild(rm);
+      }
       row.querySelector(".wisp-name").textContent = w.name;
       try { row.querySelector(".wisp-host").textContent = new URL(w.url).host; }
       catch (_) { row.querySelector(".wisp-host").textContent = w.url; }
@@ -1257,6 +1337,9 @@
     searchEngine.value = url;
     const known = SEARCH_PRESETS.find(p => p.url === url);
     $("activeSearchLabel").textContent = label || (known ? known.name : "Custom");
+    document.querySelectorAll("#searchEngineRow .preset").forEach(el => {
+      el.classList.toggle("selected", !!known && el.dataset.url === url);
+    });
   }
 
   // Apply saved search engine on load
@@ -1266,9 +1349,11 @@
     const b = document.createElement("div");
     b.className = "preset";
     b.textContent = p.name;
+    b.dataset.url = p.url;
     b.onclick = () => setSearchEngine(p.url, p.name);
     $("searchEngineRow").appendChild(b);
   });
+  setSearchEngine(getSearchEngine());
   $("setCustomSearch").onclick = () => {
     let u = ($("customSearchEngine").value || "").trim();
     if (!u) return;
