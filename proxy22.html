@@ -807,9 +807,17 @@
     errorCode.textContent = details || "";
   }
 
+  let openBusy = false;
   async function openThroughProxy(raw) {
     let url = String(raw || "").trim();
     if (!url) return;
+    if (openBusy) return;          // ignore extra Enter presses while a tab is opening
+    openBusy = true;
+    try { await openThroughProxyInner(url); }
+    finally { setTimeout(() => { openBusy = false; }, 1000); }
+  }
+
+  async function openThroughProxyInner(url) {
     url = search(url, searchEngine.value);
     error.textContent = "";
     errorCode.textContent = "";
@@ -830,13 +838,22 @@
     }
   }
 
+  address.addEventListener("keydown", e => { if (e.key === "Enter" && e.repeat) e.preventDefault(); });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!address.value.trim()) { alert("Please type a search/URL."); return; }
     await openThroughProxy(address.value);
   });
 
+  let goBusy = false;
   async function goFromUrlBar() {
+    if (goBusy) return;
+    goBusy = true;
+    try { await goFromUrlBarInner(); }
+    finally { setTimeout(() => { goBusy = false; }, 500); }
+  }
+
+  async function goFromUrlBarInner() {
     const tab = getActiveTab();
     if (!tab) return;
     const val = urlInput.value.trim();
