@@ -339,6 +339,32 @@
     .x-dropdown button:hover:not(:disabled) { background: rgba(248,113,113,0.14); color: var(--err); }
     .x-dropdown button:hover:not(:disabled) i { color: var(--err); }
     .x-dropdown button:disabled { opacity: .4 !important; cursor: default; }
+
+    /* ── first-visit tutorial ── */
+    .tut-root { position: fixed; inset: 0; width: 100vw; height: 100vh; margin: 0; padding: 0; border: none; background: transparent; overflow: visible; color: var(--tx); z-index: 2147483100; opacity: 0; transition: opacity .3s ease; }
+    .tut-root.show { opacity: 1; }
+    .tut-spot { position: fixed; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(0,0,0,0.68); transition: top .4s cubic-bezier(.2,.8,.2,1), left .4s cubic-bezier(.2,.8,.2,1), width .4s cubic-bezier(.2,.8,.2,1), height .4s cubic-bezier(.2,.8,.2,1); }
+    .tut-spot::after { content: ""; position: absolute; inset: -4px; border-radius: 17px; border: 2px solid var(--ac); opacity: 0; animation: tutPulse 1.8s ease-out infinite; }
+    .tut-spot.none::after { display: none; }
+    @keyframes tutPulse { 0% { opacity: .9; transform: scale(.96); } 100% { opacity: 0; transform: scale(1.12); } }
+    .tut-card { position: fixed; width: min(330px, calc(100vw - 24px)); padding: 20px 20px 16px; border-radius: 18px; background: var(--panel); border: 1px solid var(--bd); box-shadow: 0 24px 60px rgba(0,0,0,0.55); transition: top .4s cubic-bezier(.2,.8,.2,1), left .4s cubic-bezier(.2,.8,.2,1); }
+    .tut-body { animation: tutIn .35s cubic-bezier(.2,.8,.2,1); }
+    @keyframes tutIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .tut-dots { display: flex; gap: 6px; margin-bottom: 12px; }
+    .tut-dots i { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--tx) 22%, transparent); transition: background .25s, width .25s; }
+    .tut-dots i.on { width: 20px; border-radius: 999px; background: var(--ac); }
+    .tut-card h4 { font-size: 17px; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 9px; }
+    .tut-card h4 i { color: var(--ac); }
+    .tut-card p { font-size: 13.5px; line-height: 1.55; color: var(--tx2); margin-bottom: 16px; }
+    .tut-actions { display: flex; align-items: center; gap: 8px; }
+    .tut-actions .tut-skip { margin-right: auto; background: none; border: none; color: var(--tx3); font-size: 12.5px; cursor: pointer; padding: 8px 4px; transition: color .2s; }
+    .tut-actions .tut-skip:hover { color: var(--err); }
+    .tut-actions button.tut-btn { height: 36px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--bd); background: var(--card); color: var(--tx); font-size: 13px; font-weight: 500; cursor: pointer; transition: background .2s, transform .15s; }
+    .tut-actions button.tut-btn:hover { background: color-mix(in srgb, var(--card), var(--tx) 8%); }
+    .tut-actions button.tut-btn:active { transform: scale(.96); }
+    .tut-actions button.tut-btn.primary { background: var(--ac2); border-color: transparent; color: #fff; }
+    .tut-actions button.tut-btn.primary:hover { filter: brightness(1.12); }
+    .tut-actions button.tut-btn[hidden] { display: none; }
   </style>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" />
 </head>
@@ -1611,6 +1637,111 @@
     address.value = goto;
     openThroughProxy(goto);
   }
+
+  // ── First-visit tutorial (Skip = never shown again) ──
+  (function () {
+    const KEY = "purge:tutorialDone";
+    function isDone() { try { return localStorage.getItem(KEY) === "1"; } catch (_) { return false; } }
+    function markDone() { try { localStorage.setItem(KEY, "1"); } catch (_) {} }
+    if (isDone()) return;
+
+    const STEPS = [
+      { icon: "fa-hand-sparkles", title: "Welcome to Purge", text: "Here's a quick 3-stop tour of the main things. It only takes a few seconds.", target: null },
+      { icon: "fa-palette", title: "Themes", text: "Change the colors, wallpaper and look of the whole site. Pick a preset or make your own.", target: '.tray [data-goto="themes"]' },
+      { icon: "fa-gear", title: "Settings", text: "Choose your proxy server, your default search engine, and turn features on or off.", target: '.tray [data-goto="settings"]' },
+      { icon: "fa-xmark", title: "Close tabs", text: "Hover over the X in the top left to close all tabs, only game tabs, or only search tabs.", target: "#xBtn" }
+    ];
+
+    let root, spot, card, body, i = 0, ended = false;
+
+    function visible(el) {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    }
+    function canStart() {
+      return !frameWrapper.classList.contains("open") && $("view-home").classList.contains("active") && visible(document.querySelector(STEPS[1].target));
+    }
+
+    function build() {
+      root = document.createElement("div");
+      root.className = "tut-root";
+      root.setAttribute("role", "dialog");
+      root.setAttribute("aria-label", "Site tutorial");
+      spot = document.createElement("div"); spot.className = "tut-spot";
+      card = document.createElement("div"); card.className = "tut-card";
+      root.append(spot, card);
+      document.body.appendChild(root);
+      try { root.setAttribute("popover", "manual"); root.showPopover(); } catch (_) {}
+      window.addEventListener("resize", place);
+    }
+
+    function place() {
+      if (ended) return;
+      const step = STEPS[i];
+      const el = step.target ? document.querySelector(step.target) : null;
+      const cw = card.offsetWidth || 330, ch = card.offsetHeight || 180;
+      const vw = window.innerWidth, vh = window.innerHeight;
+      if (el && visible(el)) {
+        const r = el.getBoundingClientRect(), pad = 6;
+        spot.classList.remove("none");
+        spot.style.top = (r.top - pad) + "px";
+        spot.style.left = (r.left - pad) + "px";
+        spot.style.width = (r.width + pad * 2) + "px";
+        spot.style.height = (r.height + pad * 2) + "px";
+        let top = r.bottom + 16;
+        if (top + ch > vh - 12) top = Math.max(12, r.top - ch - 16);
+        let left = r.left + r.width / 2 - cw / 2;
+        left = Math.min(Math.max(12, left), vw - cw - 12);
+        card.style.top = top + "px";
+        card.style.left = left + "px";
+      } else {
+        spot.classList.add("none");
+        spot.style.top = vh / 2 + "px"; spot.style.left = vw / 2 + "px";
+        spot.style.width = "0px"; spot.style.height = "0px";
+        card.style.top = Math.max(12, (vh - ch) / 2) + "px";
+        card.style.left = Math.max(12, (vw - cw) / 2) + "px";
+      }
+    }
+
+    function render() {
+      // skip steps whose target isn't on screen
+      while (i < STEPS.length && STEPS[i].target && !visible(document.querySelector(STEPS[i].target))) i++;
+      if (i >= STEPS.length) return finish();
+      const step = STEPS[i], last = i === STEPS.length - 1;
+      card.innerHTML = `<div class="tut-body">
+        <div class="tut-dots">${STEPS.map((_, n) => `<i class="${n === i ? "on" : ""}"></i>`).join("")}</div>
+        <h4><i class="fas ${step.icon}"></i>${step.title}</h4>
+        <p>${step.text}</p>
+        <div class="tut-actions">
+          <button type="button" class="tut-skip">Skip tutorial</button>
+          <button type="button" class="tut-btn tut-back" ${i === 0 ? "hidden" : ""}>Back</button>
+          <button type="button" class="tut-btn primary tut-next">${last ? "Done" : (i === 0 ? "Start" : "Next")}</button>
+        </div></div>`;
+      card.querySelector(".tut-skip").onclick = finish;
+      card.querySelector(".tut-back").onclick = () => { i = Math.max(0, i - 1); render(); };
+      card.querySelector(".tut-next").onclick = () => { if (last) finish(); else { i++; render(); } };
+      place();
+      card.querySelector(".tut-next").focus({ preventScroll: true });
+    }
+
+    function finish() {
+      if (ended) return;
+      ended = true;
+      markDone();                                   // never shown again
+      window.removeEventListener("resize", place);
+      root.classList.remove("show");
+      setTimeout(() => { try { root.hidePopover(); } catch (_) {} root.remove(); }, 320);
+    }
+
+    // wait for the page to settle, then start (only from the home screen)
+    setTimeout(() => {
+      if (isDone() || !canStart()) return;
+      build();
+      render();
+      requestAnimationFrame(() => root.classList.add("show"));
+    }, 900);
+  })();
   </script>
 </body>
 </html>
