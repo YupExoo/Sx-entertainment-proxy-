@@ -841,8 +841,10 @@
   address.addEventListener("keydown", e => { if (e.key === "Enter" && e.repeat) e.preventDefault(); });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!address.value.trim()) { alert("Please type a search/URL."); return; }
-    await openThroughProxy(address.value);
+    const val = address.value.trim();
+    if (!val) return;              // empty box: ignore (so spamming Enter after a search does nothing)
+    address.value = "";            // clear the search bar right away
+    await openThroughProxy(val);
   });
 
   let goBusy = false;
