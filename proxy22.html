@@ -335,7 +335,7 @@
       <form class="search-bar" id="sj-form">
         <i class="fas fa-search"></i>
         <input id="sj-address" type="text" placeholder="Search or enter URL..." autocomplete="off" />
-        <input id="sj-search-engine" value="https://www.google.com/search?q=%s" type="hidden" />
+        <input id="sj-search-engine" value="https://lite.duckduckgo.com/lite/?q=%s" type="hidden" />
         <button type="submit" class="launch-btn" title="Go"><i class="fas fa-arrow-right"></i></button>
       </form>
       <div class="tray">
@@ -414,7 +414,7 @@
           <input id="customSearchEngine" type="text" placeholder="https://example.com/search?q=%s" spellcheck="false" />
           <button type="button" class="btn" id="setCustomSearch">Set</button>
         </div>
-        <div class="active-line">Current: <strong id="activeSearchLabel">Google</strong></div>
+        <div class="active-line">Current: <strong id="activeSearchLabel">DuckDuckGo Lite</strong></div>
       </div>
 
       <div class="settings-card">
@@ -1320,6 +1320,7 @@
   // ── Search engine settings ──────────────────────────────────────────────
   const LS_SEARCH = "purge:searchEngine";
   const SEARCH_PRESETS = [
+    { name: "DuckDuckGo Lite", url: "https://lite.duckduckgo.com/lite/?q=%s" },
     { name: "Google",     url: "https://www.google.com/search?q=%s" },
     { name: "DuckDuckGo", url: "https://duckduckgo.com/?q=%s" },
     { name: "Bing",       url: "https://www.bing.com/search?q=%s" },
