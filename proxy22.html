@@ -322,7 +322,7 @@
     .x-btn i { transition: transform .3s cubic-bezier(.2,.7,.2,1); }
     .x-menu.open .x-btn { background: color-mix(in srgb, var(--tx) 10%, transparent); color: var(--tx); }
     .x-menu.open .x-btn i { transform: rotate(90deg); }
-    .x-dropdown { position: fixed; top: 0; left: 0; min-width: 230px; padding: 6px; border-radius: 14px; background: color-mix(in srgb, var(--panel) 96%, #000); border: 1px solid var(--bd); box-shadow: 0 18px 40px rgba(0,0,0,0.45); z-index: 2147483000;
+    .x-dropdown { position: fixed; inset: auto; right: auto; bottom: auto; top: 0; left: 0; margin: 0; overflow: visible; color: var(--tx); width: max-content; height: auto; min-width: 230px; padding: 6px; border-radius: 14px; background: color-mix(in srgb, var(--panel) 96%, #000); border: 1px solid var(--bd); box-shadow: 0 18px 40px rgba(0,0,0,0.45); z-index: 2147483000;
       opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-12px) scaleY(.92); transform-origin: top left;
       transition: opacity .2s ease, transform .28s cubic-bezier(.2,.8,.2,1), visibility 0s linear .28s; }
     .x-dropdown::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
@@ -1558,7 +1558,9 @@
   // ── X menu: close tabs by type ──
   (function () {
     const menu = $("xMenu"), btn = $("xBtn"), dd = $("xDropdown");
-    document.body.appendChild(dd);            // top layer: never hidden behind a page or other menu
+    document.body.appendChild(dd);
+    // put the menu in the browser's top layer so nothing (pages, games, other menus) can cover it
+    try { dd.setAttribute("popover", "manual"); dd.showPopover(); } catch (_) {}
     let hideTimer = null;
     function place() {
       const r = btn.getBoundingClientRect();
@@ -1575,7 +1577,7 @@
       dd.querySelector('[data-close="games"]').disabled = games === 0;
       dd.querySelector('[data-close="search"]').disabled = search === 0;
     }
-    function open() { clearTimeout(hideTimer); counts(); place(); menu.classList.add("open"); dd.classList.add("open"); btn.setAttribute("aria-expanded", "true"); }
+    function open() { clearTimeout(hideTimer); counts(); place(); try { if (dd.hasAttribute("popover") && !dd.matches(":popover-open")) dd.showPopover(); else if (dd.matches(":popover-open")) { dd.hidePopover(); dd.showPopover(); } void dd.offsetWidth; } catch (_) {} menu.classList.add("open"); dd.classList.add("open"); btn.setAttribute("aria-expanded", "true"); }
     function close() { clearTimeout(hideTimer); menu.classList.remove("open"); dd.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); }
     const leave = () => { hideTimer = setTimeout(close, 180); };
     menu.addEventListener("mouseenter", open);
