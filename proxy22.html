@@ -490,6 +490,9 @@
           <input type="checkbox" class="switch" id="optToast" checked />
         </label>
         <div class="row-flex" style="margin-top:14px">
+          <button type="button" class="btn" id="replayTutorial"><i class="fas fa-circle-play"></i> Replay tutorial</button>
+        </div>
+        <div class="row-flex" style="margin-top:10px">
           <button type="button" class="btn ghost" id="clearFavs">Reset favorites</button>
           <button type="button" class="btn ghost" id="clearAllData">Clear all local data</button>
         </div>
@@ -1643,7 +1646,6 @@
     const KEY = "purge:tutorialDone";
     function isDone() { try { return localStorage.getItem(KEY) === "1"; } catch (_) { return false; } }
     function markDone() { try { localStorage.setItem(KEY, "1"); } catch (_) {} }
-    if (isDone()) return;
 
     const STEPS = [
       { icon: "fa-hand-sparkles", title: "Welcome to Purge", text: "Here's a quick 3-stop tour of the main things. It only takes a few seconds.", target: null },
@@ -1664,6 +1666,7 @@
     }
 
     function build() {
+      if (root) { try { root.hidePopover(); } catch (_) {} root.remove(); }
       root = document.createElement("div");
       root.className = "tut-root";
       root.setAttribute("role", "dialog");
@@ -1734,13 +1737,24 @@
       setTimeout(() => { try { root.hidePopover(); } catch (_) {} root.remove(); }, 320);
     }
 
-    // wait for the page to settle, then start (only from the home screen)
-    setTimeout(() => {
-      if (isDone() || !canStart()) return;
+    function begin() {
+      i = 0; ended = false;
       build();
       render();
       requestAnimationFrame(() => root.classList.add("show"));
+    }
+
+    // first visit: wait for the page to settle, then start (only from the home screen)
+    setTimeout(() => {
+      if (isDone() || !canStart()) return;
+      begin();
     }, 900);
+
+    // replay from Settings: go to the home page, then play the tutorial
+    $("replayTutorial").onclick = () => {
+      showView("home");
+      setTimeout(begin, 450);
+    };
   })();
   </script>
 </body>
