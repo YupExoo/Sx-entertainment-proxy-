@@ -790,6 +790,76 @@
     if (tab.id === activeTabId) urlInput.value = url;
   }
 
+  // ── Ad blocking for games loaded directly (Truffled, Gn-math) ──
+  const AD_HOSTS = "doubleclick\\.net|googlesyndication\\.com|googleadservices\\.com|adservice\\.google|pagead2\\.|googletagservices\\.com|adsbygoogle|amazon-adsystem\\.com|adnxs\\.com|taboola\\.com|outbrain\\.com|popads\\.net|popcash\\.net|propellerads|adsterra|exoclick\\.com|exosrv\\.com|juicyads\\.com|revcontent\\.com|mgid\\.com|criteo\\.(?:com|net)|rubiconproject\\.com|pubmatic\\.com|openx\\.net|adsco\\.re|a-ads\\.com|hilltopads|clickadu|monetag|richads|yllix\\.com|bidvertiser\\.com|adcash\\.com|zedo\\.com|infolinks\\.com|moatads\\.com|smartadserver\\.com|33across\\.com|sharethrough\\.com|cpmstar\\.com|adnium|trafficjunky|trafficfactory|onclickads|onclasrv|clksite|profitableratecpm|highperformanceformat|effectivegatecpm|displayvertising|adskeeper|ad-maven|admaven|bsvdh|tag\\.min\\.js";
+
+  function adGuard(hostSrc) {
+    var HOSTS = new RegExp(hostSrc, "i");
+    var TOKEN = /(^|[\s_-])(ad|ads|adv|advert|advertisement|adsbygoogle|adslot|adunit|sponsored)([\s_-]|$)/i;
+    var noop = function () {};
+    try { window.adsbygoogle = { push: noop, loaded: true }; } catch (e) {}
+    try { window.googletag = window.googletag || { cmd: [], pubads: function () { return { enableSingleRequest: noop, setTargeting: noop, addEventListener: noop, refresh: noop, collapseEmptyDivs: noop, disableInitialLoad: noop }; }, enableServices: noop, defineSlot: function () { return { addService: function () { return this; } }; }, display: noop, destroySlots: noop }; } catch (e) {}
+    // no popups / popunders
+    window.open = function () { return null; };
+    function bad(u) { return typeof u === "string" && HOSTS.test(u); }
+    // network
+    var of = window.fetch;
+    if (of) window.fetch = function (r) { var u = typeof r === "string" ? r : (r && r.url); if (bad(u)) return Promise.reject(new TypeError("blocked")); return of.apply(this, arguments); };
+    var ox = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (m, u) { if (bad(String(u))) { this.send = noop; return; } return ox.apply(this, arguments); };
+    if (navigator.sendBeacon) { var ob = navigator.sendBeacon.bind(navigator); navigator.sendBeacon = function (u) { return bad(String(u)) ? true : ob.apply(null, arguments); }; }
+    // dynamically created script / iframe / img
+    [["HTMLScriptElement", "src"], ["HTMLIFrameElement", "src"], ["HTMLImageElement", "src"]].forEach(function (pair) {
+      var proto = window[pair[0]] && window[pair[0]].prototype;
+      var d = proto && Object.getOwnPropertyDescriptor(proto, pair[1]);
+      if (d && d.set) Object.defineProperty(proto, pair[1], { get: d.get, set: function (v) { if (bad(String(v))) return; d.set.call(this, v); }, configurable: true });
+    });
+    var osa = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function (n, v) { if ((n === "src" || n === "href") && bad(String(v)) && /^(SCRIPT|IFRAME|IMG|LINK)$/.test(this.tagName)) return; return osa.apply(this, arguments); };
+    // remove anything ad-like that still makes it into the page
+    function isAdNode(n) {
+      if (!n || n.nodeType !== 1) return false;
+      var t = n.tagName;
+      if ((t === "SCRIPT" || t === "IFRAME" || t === "IMG" || t === "LINK") && bad(n.src || n.href || "")) return true;
+      if (t === "INS" && TOKEN.test(n.className || "")) return true;
+      if (/^(DIV|ASIDE|SECTION|IFRAME)$/.test(t)) {
+        if (/^(google_ads|div-gpt-ad|aswift|adsbygoogle)/i.test(n.id || "")) return true;
+        if (TOKEN.test(n.id || "") || (typeof n.className === "string" && TOKEN.test(n.className))) return n.querySelector && !n.querySelector("canvas") ;
+      }
+      return false;
+    }
+    function sweep(root) {
+      if (!root || !root.querySelectorAll) return;
+      if (isAdNode(root)) { root.remove(); return; }
+      root.querySelectorAll("script[src],iframe,ins,img[src],link[href],div[id],div[class],aside,section").forEach(function (n) { if (isAdNode(n)) n.remove(); });
+    }
+    new MutationObserver(function (muts) {
+      muts.forEach(function (m) { m.addedNodes.forEach(function (n) { sweep(n); }); });
+    }).observe(document, { childList: true, subtree: true });
+    document.addEventListener("DOMContentLoaded", function () { sweep(document.documentElement); });
+    var st = document.createElement("style");
+    st.textContent = 'ins.adsbygoogle,.adsbygoogle,[id^="google_ads"],[id^="div-gpt-ad"],iframe[src*="doubleclick"],iframe[src*="googlesyndication"],iframe[src*="adnxs"]{display:none!important;visibility:hidden!important;height:0!important}';
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  function sanitizeGameHtml(html) {
+    const hostRe = new RegExp(AD_HOSTS, "i");
+    // external ad scripts / iframes / links
+    html = html.replace(/<script\b[^>]*\bsrc\s*=\s*["']?[^"'>\s]*["']?[^>]*>[\s\S]*?<\/script\s*>/gi, m => hostRe.test(m) ? "" : m);
+    html = html.replace(/<iframe\b[^>]*\bsrc\s*=\s*["']?[^"'>\s]*["']?[^>]*>[\s\S]*?<\/iframe\s*>/gi, m => hostRe.test(m) ? "" : m);
+    html = html.replace(/<link\b[^>]*>/gi, m => hostRe.test(m) ? "" : m);
+    // small inline ad snippets (adsbygoogle push, googletag, popunders)
+    html = html.replace(/<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script\s*>/gi, (m, body) =>
+      body.length < 6000 && (hostRe.test(body) || /adsbygoogle|googletag\.|atOptions|popunder/i.test(body)) ? "" : m);
+    // ad placeholder tags
+    html = html.replace(/<ins\b[^>]*adsbygoogle[^>]*>[\s\S]*?<\/ins\s*>/gi, "");
+    // guard script runs first inside <head>
+    const guard = "<script>(" + adGuard.toString() + ")(" + JSON.stringify(AD_HOSTS) + ");<\/script>";
+    if (/<\s*head[^>]*>/i.test(html)) html = html.replace(/<\s*head[^>]*>/i, m => m + "\n" + guard + "\n");
+    else html = guard + "\n" + html;
+    return html;
+  }
+
   // Axiom-style game load: fetch HTML → base tag → blob URL (plays, does not show code)
   async function openGameDirect(url, title, base = null) {
     const tab = createTab(null);
@@ -807,6 +877,8 @@
       if (!res.ok) throw new Error("Failed to fetch game (" + res.status + ")");
 
       let html = await res.text();
+
+      html = sanitizeGameHtml(html);
 
       const baseHref = base ? new URL(".", base).href : url.replace(/\/[^\/]*$/, "/");
       if (!/<\s*base\s/i.test(html)) {
