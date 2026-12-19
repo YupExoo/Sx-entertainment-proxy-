@@ -245,6 +245,8 @@
     #view-home { padding: 12px 24px; justify-content: safe center; }
     #view-home > * { flex-shrink: 0; }
     #view-home > .clouds { position: absolute; }
+    .starfield { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+    #view-home > .starfield { position: absolute; }
     #view-home .logo { font-size: clamp(48px, min(9vw, 14vh), 112px); margin: 2vh 0 1.5vh; }
     #view-home .search-bar { height: clamp(46px, 8vh, 56px); }
     .tray { margin-bottom: 3vh; }
@@ -401,7 +403,7 @@
         <button type="button" data-goto="settings"><i class="fas fa-gear"></i> Settings</button>
         <button type="button" id="aboutBlankBtn"><i class="fas fa-up-right-from-square"></i> About:Blank</button>
       </div>
-      <div class="clouds" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <canvas class="starfield" id="starfield" aria-hidden="true"></canvas>
       <div class="fav-grid" id="favGrid"></div>
       <div class="err"><p id="sj-error"></p><pre id="sj-error-code"></pre></div>
     </section>
@@ -1640,6 +1642,148 @@
     address.value = goto;
     openThroughProxy(goto);
   }
+
+
+  // ── Falling stars on the home page (colors follow the theme) ──
+  (function () {
+    const cv = $("starfield"), ctx = cv.getContext("2d");
+    const home = $("view-home");
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let W = 0, H = 0, dpr = 1, stars = [], last = 0, colA = [165, 180, 252], colT = [255, 255, 255], colTimer = 0;
+    const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    probe.canvas.width = probe.canvas.height = 1;
+
+    function toRGB(v, fallback) {
+      try {
+        probe.clearRect(0, 0, 1, 1);
+        probe.fillStyle = "#000"; probe.fillStyle = v.trim();
+        probe.fillRect(0, 0, 1, 1);
+        const d = probe.getImageData(0, 0, 1, 1).data;
+        return [d[0], d[1], d[2]];
+      } catch (_) { return fallback; }
+    }
+    function refreshColors() {
+      const cs = getComputedStyle(document.documentElement);
+      colA = toRGB(cs.getPropertyValue("--ac") || "#a5b4fc", colA);
+      colT = toRGB(cs.getPropertyValue("--tx") || "#ffffff", colT);
+    }
+
+    function make(initial) {
+      const speed = 22 + Math.random() * 38;          // slow fall
+      return {
+        x: Math.random() * (W + 260),
+        y: initial ? Math.random() * H : -20 - Math.random() * 100,
+        vy: speed,
+        vx: -speed * 0.5,                             // drifts toward the left
+        R: 5 + Math.random() * 6,                     // star size
+        len: 34 + Math.random() * 46,                 // length of the line behind the star
+        a: 0.35 + Math.random() * 0.5,
+        accent: Math.random() < 0.6,
+        rot: Math.random() * 6.2832,
+        spin: (Math.random() - 0.5) * 0.5,
+        tw: Math.random() * 6.2832,
+        pvx: 0, pvy: 0                                // push from the mouse
+      };
+    }
+
+    // mouse: stars get shoved away when the cursor is near, and swept along when you move fast
+    const mouse = { x: -9999, y: -9999, vx: 0, vy: 0, t: 0, on: false };
+    const REACH = 160;
+    home.addEventListener("mousemove", e => {
+      const r = cv.getBoundingClientRect(), now = performance.now();
+      const nx = e.clientX - r.left, ny = e.clientY - r.top;
+      if (mouse.on && now > mouse.t) {
+        const dtm = (now - mouse.t) / 1000;
+        mouse.vx = mouse.vx * 0.5 + ((nx - mouse.x) / dtm) * 0.5;
+        mouse.vy = mouse.vy * 0.5 + ((ny - mouse.y) / dtm) * 0.5;
+      }
+      mouse.x = nx; mouse.y = ny; mouse.t = now; mouse.on = true;
+    });
+    home.addEventListener("mouseleave", () => { mouse.on = false; mouse.vx = mouse.vy = 0; });
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = cv.clientWidth; H = cv.clientHeight;
+      if (!W || !H) return;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const n = Math.max(26, Math.min(80, Math.round((W * H) / 17000)));
+      stars = Array.from({ length: n }, () => make(true));
+    }
+
+    function starPath(x, y, R, rot) {
+      const r = R * 0.46;
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const ang = rot - Math.PI / 2 + k * Math.PI / 5;
+        const rad = k % 2 === 0 ? R : r;
+        const px = x + Math.cos(ang) * rad, py = y + Math.sin(ang) * rad;
+        k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    function draw(star, t) {
+      const c = star.accent ? colA : colT;
+      const a = star.a * (0.8 + 0.2 * Math.sin(t * 0.003 + star.tw));
+      // line behind the star (opposite to its direction of travel)
+      const sp = Math.hypot(star.vx, star.vy) || 1;
+      const tx = star.x - (star.vx / sp) * star.len, ty = star.y - (star.vy / sp) * star.len;
+      const g = ctx.createLinearGradient(star.x, star.y, tx, ty);
+      g.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${a * 0.9})`);
+      g.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
+      ctx.strokeStyle = g; ctx.lineWidth = Math.max(1, star.R * 0.28); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(star.x, star.y); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.shadowColor = `rgba(${c[0]},${c[1]},${c[2]},${a * 0.8})`;
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+      starPath(star.x, star.y, star.R, star.rot);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    function frame(t) {
+      requestAnimationFrame(frame);
+      const running = !document.hidden && home.classList.contains("active") && !frameWrapper.classList.contains("open");
+      if (!running) { last = 0; return; }
+      if (!W || !H) { resize(); if (!W) return; }
+      if (t - colTimer > 400) { colTimer = t; refreshColors(); }
+      const dt = last ? Math.min((t - last) / 1000, 0.05) : 0.016;
+      last = t;
+      mouse.vx *= Math.exp(-7 * dt); mouse.vy *= Math.exp(-7 * dt);
+      const msp = Math.hypot(mouse.vx, mouse.vy);
+      ctx.clearRect(0, 0, W, H);
+      for (let i = 0; i < stars.length; i++) {
+        const st = stars[i];
+        if (mouse.on) {
+          const dx = st.x - mouse.x, dy = st.y - mouse.y, d = Math.hypot(dx, dy);
+          if (d < REACH && d > 0.01) {
+            const fall = 1 - d / REACH;                       // 1 at the cursor, 0 at the edge
+            const f = (fall * 900 + fall * fall * 900) * (1 + Math.min(msp / 700, 1.2));
+            st.pvx += (dx / d) * f * dt + mouse.vx * fall * 1.2 * dt;
+            st.pvy += (dy / d) * f * dt + mouse.vy * fall * 1.2 * dt;
+            const m = Math.hypot(st.pvx, st.pvy);
+            if (m > 900) { st.pvx *= 900 / m; st.pvy *= 900 / m; }
+          }
+        }
+        const damp = Math.exp(-2.2 * dt);
+        st.pvx *= damp; st.pvy *= damp;
+        st.x += (st.vx + st.pvx) * dt; st.y += (st.vy + st.pvy) * dt; st.rot += st.spin * dt;
+        if (st.y - st.R > H || st.x + st.R + st.len < 0) { stars[i] = make(false); stars[i].x = Math.random() * (W + 260); }
+        draw(stars[i], t);
+      }
+    }
+
+    refreshColors();
+    resize();
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(home); else window.addEventListener("resize", resize);
+    if (still) {
+      ctx.clearRect(0, 0, W, H);
+      stars.forEach(st => draw(st, 0));
+    } else {
+      requestAnimationFrame(frame);
+    }
+  })();
 
   // ── First-visit tutorial (Skip = never shown again) ──
   (function () {
