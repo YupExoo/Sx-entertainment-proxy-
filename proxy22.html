@@ -1785,6 +1785,46 @@
     }
   })();
 
+
+  // ── Adsterra smartlink: opens in a new tab on a click, then rests for 15s ──
+  (function () {
+    const AD_URL = "https://asiafilm.org/4/b2b76e33d1af0e3883a9716103c71097";
+    const INTERVAL = 15000;
+    let armed = false, pendingArm = false, timer = null;
+
+    // "on a game page" = the browser view is open and the active tab is a directly loaded game
+    function onGamePage() {
+      if (!frameWrapper.classList.contains("open")) return false;
+      const t = getActiveTab();
+      return !!(t && t.isDirect);
+    }
+    function scheduleArm() {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (document.hidden) pendingArm = true;   // wait until the visitor is back on the site
+        else armed = true;
+      }, INTERVAL);
+    }
+    // coming back to the site after the ad: start a fresh 15s rest
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && pendingArm) { pendingArm = false; scheduleArm(); }
+    });
+
+    // any click (on the hovered button, or anywhere on the screen) opens the ad once it's armed.
+    // The click itself still goes through, so buttons keep working.
+    document.addEventListener("click", e => {
+      if (!armed || !e.isTrusted) return;
+      if (document.querySelector(".tut-root")) return;   // not during the tutorial
+      if (onGamePage()) return;                          // never while playing a game
+      armed = false;                                     // the ad is removed from the button
+      const w = window.open(AD_URL, "_blank");
+      if (w) { try { w.opener = null; } catch (_) {} }
+      scheduleArm();
+    }, true);
+
+    scheduleArm();
+  })();
+
   // ── First-visit tutorial (Skip = never shown again) ──
   (function () {
     const KEY = "purge:tutorialDone";
