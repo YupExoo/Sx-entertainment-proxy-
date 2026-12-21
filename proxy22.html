@@ -873,6 +873,9 @@
     (document.head || document.documentElement).appendChild(st);
   }
 
+  // no allow-top-navigation (can't redirect Purge) and no allow-popups (can't pop up ad tabs)
+  const GAME_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-modals allow-downloads allow-orientation-lock allow-presentation";
+
   function sanitizeGameHtml(html) {
     const hostRe = new RegExp(AD_HOSTS, "i");
     // external ad scripts / iframes / links
@@ -928,13 +931,14 @@
       }
       tab.blobUrl = blobUrl;
 
-      tab.iframe.removeAttribute("sandbox");
+      tab.iframe.setAttribute("sandbox", GAME_SANDBOX);   // blocks games from redirecting Purge or opening popups
       tab.iframe.allow =
         "fullscreen *; autoplay *; gamepad *; pointer-lock *; clipboard-read *; clipboard-write *; accelerometer *; gyroscope *";
       tab.iframe.allowFullscreen = true;
       tab.iframe.src = blobUrl;
     } catch (err) {
       console.error("[Purge] game load failed, fallback", err);
+      tab.iframe.setAttribute("sandbox", GAME_SANDBOX);
       tab.iframe.src = url;
     }
   }
@@ -1825,6 +1829,38 @@
     }, true);
 
     scheduleArm();
+  })();
+
+
+  // ── Keep game scripts from injecting ads into Purge itself ──
+  (function () {
+    const hostRe = new RegExp(AD_HOSTS, "i");
+    const bad = u => typeof u === "string" && hostRe.test(u);
+    // block ad scripts/frames/images from being given an ad address in this page
+    [["HTMLScriptElement", "src"], ["HTMLIFrameElement", "src"], ["HTMLImageElement", "src"]].forEach(([ctor, prop]) => {
+      const proto = window[ctor] && window[ctor].prototype;
+      const d = proto && Object.getOwnPropertyDescriptor(proto, prop);
+      if (d && d.set) Object.defineProperty(proto, prop, { get: d.get, set(v) { if (bad(String(v))) return; d.set.call(this, v); }, configurable: true });
+    });
+    const osa = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function (n, v) {
+      if ((n === "src" || n === "href") && bad(String(v)) && /^(SCRIPT|IFRAME|IMG|LINK|EMBED)$/.test(this.tagName)) return;
+      return osa.apply(this, arguments);
+    };
+    // and remove any ad element that still gets added
+    function isAd(n) {
+      if (!n || n.nodeType !== 1) return false;
+      const t = n.tagName;
+      if (/^(SCRIPT|IFRAME|IMG|LINK|EMBED|OBJECT)$/.test(t)) return bad(n.src || n.href || n.data || "");
+      if (t === "INS" && /adsbygoogle/i.test(n.className || "")) return true;
+      return /^(google_ads|div-gpt-ad|aswift|adsbygoogle)/i.test(n.id || "");
+    }
+    new MutationObserver(muts => {
+      muts.forEach(m => m.addedNodes.forEach(n => {
+        if (isAd(n)) { n.remove(); return; }
+        if (n.querySelectorAll) n.querySelectorAll("script[src],iframe[src],ins,img[src],link[href],embed,object,div[id]").forEach(c => { if (isAd(c)) c.remove(); });
+      }));
+    }).observe(document.documentElement, { childList: true, subtree: true });
   })();
 
   // ── First-visit tutorial (Skip = never shown again) ──
