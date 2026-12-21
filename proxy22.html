@@ -1466,8 +1466,8 @@
   applyTheme();
 
   document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => showView(b.dataset.goto));
-  // Movies: open ShuttleTV through Purge's own proxy (a normal proxy tab, so ads keep running there)
-  $("moviesBtn").onclick = () => openThroughProxy("https://shuttletv.pk/");
+  // Movies: open Soap2Day through Purge's own proxy (a normal proxy tab, so ads keep running there)
+  $("moviesBtn").onclick = () => openThroughProxy("https://ww25.soap2day.day/movies-qfva3/");
   document.querySelectorAll(".back-btn").forEach(b => b.onclick = () => showView("home"));
   const sideToggle = $("sideToggle");
   const sideZone = $("sideZone");
