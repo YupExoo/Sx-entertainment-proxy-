@@ -445,6 +445,7 @@
       <div class="source-switch">
         <button type="button" class="btn ghost active" data-source="gnmath">Gn-math (<span id="count-gnmath">…</span>)</button>
         <button type="button" class="btn ghost" data-source="truffled">Truffled (<span id="count-truffled">…</span>)</button>
+        <button type="button" class="btn ghost" data-source="shs">SHSgames (<span id="count-shs">…</span>)</button>
       </div>
       <div class="games-grid" id="gamesGrid"></div>
     </section>
@@ -982,7 +983,7 @@
   }
 
   // Axiom-style game load: fetch HTML → base tag → blob URL (plays, does not show code)
-  async function openGameDirect(url, title, base = null) {
+  async function openGameDirect(url, title, base = null, htmlOverride = null) {
     const tab = createTab(null);
     tab.isDirect = true;
     tab.base = base;
@@ -994,10 +995,14 @@
     renderTabs();
 
     try {
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) throw new Error("Failed to fetch game (" + res.status + ")");
-
-      let html = await res.text();
+      let html;
+      if (htmlOverride) {
+        html = htmlOverride;                      // launcher page built by Purge (Flash / Unity games)
+      } else {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error("Failed to fetch game (" + res.status + ")");
+        html = await res.text();
+      }
 
       html = sanitizeGameHtml(html);
 
@@ -1379,6 +1384,55 @@
     rebuildWispList();
   };
 
+  // ── SHSgames: list + icons come straight from the Choppernotchoppy/coolmathgames.github.io repo ──
+  const SHS = {
+    list: "https://raw.githubusercontent.com/Choppernotchoppy/coolmathgames.github.io/master/web/games.ts",
+    web:  "https://cdn.jsdelivr.net/gh/Choppernotchoppy/coolmathgames.github.io/web",
+    unity: "https://cdn.jsdelivr.net/gh/SHSGames/shsgames.github.io@10ce8f7b6a4ad83aa35a9448b51d6116f2d0de9d/www/src/js"
+  };
+  const SHS_BASE_STYLE = "html,body{margin:0;height:100%;background:#000;overflow:hidden}";
+
+  function shsRuffleHtml(swf) {
+    return '<!doctype html><html><head><meta charset="utf-8"><style>' + SHS_BASE_STYLE +
+      "object,embed,ruffle-player,ruffle-object{width:100%;height:100%;display:block}</style>" +
+      '<script src="' + SHS.web + '/ruffle/ruffle.js"><\/script></head><body>' +
+      '<object type="application/x-shockwave-flash" data="' + swf + '" width="100%" height="100%">' +
+      '<param name="movie" value="' + swf + '"><param name="quality" value="high"><param name="allowScriptAccess" value="always"></object></body></html>';
+  }
+  function shsUnityHtml(json) {
+    return '<!doctype html><html><head><meta charset="utf-8"><style>' + SHS_BASE_STYLE + "#game{width:100%;height:100%}</style></head><body>" +
+      '<div id="game"></div><script src="' + SHS.unity + '/unity.min.js"><\/script><script src="' + SHS.unity + '/unity-loader.min.js"><\/script>' +
+      "<script>(function t(){if(window.UnityLoader){UnityLoader.instantiate('game'," + JSON.stringify(json) + ")}else{setTimeout(t,50)}})();<\/script></body></html>";
+  }
+
+  async function fetchShs() {
+    const res = await fetch(SHS.list);
+    if (!res.ok) throw new Error("Failed to load the SHSgames list (" + res.status + ")");
+    const ts = await res.text();
+    const out = [];
+    (ts.match(/\{[^{}]*\}/g) || []).forEach(block => {
+      const field = k => {
+        const m = block.match(new RegExp("\\b" + k + ':\\s*("(?:[^"\\\\]|\\\\.)*")'));
+        try { return m ? JSON.parse(m[1]) : null; } catch (_) { return null; }
+      };
+      const title = field("name"), runner = field("runner"), game = field("game"), thumb = field("thumbnail");
+      if (!title || !game) return;
+      const image = thumb || "";
+      // browser games only: iframe pages, Unity web builds and Flash (Ruffle)
+      if (runner === "IFRAME") {
+        // Baldi's Basic and Tanuki Sunset keep their game data on cdn.glitch.com, which no longer serves files
+        if (/\/(baldis-basics|takumiraccoon)\//.test(game)) return;
+        out.push({ title, image, link: SHS.web + game, base: null });
+      } else if (runner === "RUFFLE") {
+        out.push({ title, image, link: game, base: SHS.web + "/", html: shsRuffleHtml(game) });
+      } else if (runner === "UNITY") {
+        out.push({ title, image, link: game, base: SHS.web + "/", html: shsUnityHtml(game) });
+      }
+    });
+    if (!out.length) throw new Error("No games found in the list");
+    return out;
+  }
+
   async function fetchGnMath() {
     const res = await fetch(GN_MATH.json + "?t=" + Date.now());
     if (!res.ok) throw new Error("Failed to load zones.json");
@@ -1411,7 +1465,7 @@
 
   const gameRequests = {};
   function getGames(source) {
-    gameRequests[source] ||= (source === "truffled" ? fetchTruffled() : fetchGnMath())
+    gameRequests[source] ||= (source === "shs" ? fetchShs() : source === "truffled" ? fetchTruffled() : fetchGnMath())
       .then(list => {
         $("count-" + source).textContent = list.length;
         return (gameLists[source] = list);
@@ -1458,9 +1512,9 @@
       const b = document.createElement("button");
       b.type = "button";
       b.className = "game-card";
-      b.innerHTML = `<img loading="lazy" alt="" src="${g.image}" onerror="this.style.opacity=0.3" /><span>${g.title}</span>`;
+      b.innerHTML = `<img loading="lazy" alt="" src="${g.image}" onerror="this.style.opacity=0.3" /><span>${escapeHtml(g.title)}</span>`;
       b.onclick = () => {
-        openGameDirect(g.link, g.title, g.base);
+        openGameDirect(g.link, g.title, g.base, g.html);
       };
       grid.appendChild(b);
     });
@@ -1728,6 +1782,7 @@
   restoreState();
   loadGames("gnmath");
   getGames("truffled").catch(() => {});
+  getGames("shs").catch(() => {});
 
   const goto = new URL(location.href).searchParams.get("goto");
   if (goto) {
