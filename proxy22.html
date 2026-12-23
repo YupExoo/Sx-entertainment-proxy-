@@ -367,6 +367,33 @@
     .tut-actions button.tut-btn.primary { background: var(--ac2); border-color: transparent; color: #fff; }
     .tut-actions button.tut-btn.primary:hover { filter: brightness(1.12); }
     .tut-actions button.tut-btn[hidden] { display: none; }
+
+    /* ── privacy & cloaking card ── */
+    @media (min-width: 1360px) { .settings-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (min-width: 1001px) and (max-width: 1359px) { .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); flex: none; } }
+    .settings-grid .settings-card:nth-child(4) { animation-delay: .21s; }
+    .pv-row { margin-bottom: 14px; display: flex; flex-direction: column; gap: 4px; }
+    .pv-row > label { font-size: 13px; font-weight: 600; color: var(--tx); }
+    .pv-desc { font-size: 11.5px; line-height: 1.45; color: var(--tx3); margin-bottom: 4px; }
+    .pv-row select, .pv-row input[type=text] { width: 100%; height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--bd); background: var(--bg); color: var(--tx); font-size: 13px; outline: none; transition: border-color .2s; }
+    .pv-row select:focus, .pv-row input[type=text]:focus { border-color: var(--ac2); }
+    #pvCustom { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+    #pvCustom[hidden] { display: none; }
+    .pv-row .btn { flex: none; width: 100%; }
+    .seg { display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid var(--bd); background: var(--bg); align-self: flex-start; }
+    .seg button { border: none; background: transparent; color: var(--tx2); font-size: 13px; font-weight: 500; padding: 6px 16px; border-radius: 8px; cursor: pointer; transition: background .2s, color .2s; }
+    .seg button.on { background: var(--ac2); color: #fff; }
+    #pvCoverScreen { position: fixed; inset: 0; width: 100vw; height: 100vh; margin: 0; padding: 0; border: none; overflow: hidden; background: #f8f9fa; color: #202124; z-index: 2147483200; font-family: Arial, Helvetica, sans-serif; display: flex; flex-direction: column; }
+    #pvCoverScreen[style*="display: none"] { display: none !important; }
+    .pvc-top { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #dadce0; font-size: 16px; }
+    .pvc-logo { width: 28px; height: 34px; border-radius: 4px; }
+    .pvc-sp { flex: 1; }
+    .pvc-av { width: 30px; height: 30px; border-radius: 50%; background: #9aa0a6; }
+    .pvc-bar { display: flex; gap: 14px; padding: 8px 16px; background: #edf2fa; border-bottom: 1px solid #dadce0; }
+    .pvc-bar i { width: 46px; height: 10px; border-radius: 5px; background: #c7ccd6; }
+    .pvc-body { flex: 1; overflow: hidden; display: flex; justify-content: center; padding: 28px 16px; }
+    .pvc-page { width: min(816px, 100%); background: #fff; border: 1px solid #dadce0; box-shadow: 0 1px 3px rgba(60,64,67,.25); padding: 64px 72px; display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
+    .pvc-page i { display: block; height: 9px; border-radius: 5px; background: #e3e5e8; }
   </style>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" />
 </head>
@@ -500,6 +527,61 @@
           <button type="button" class="btn ghost" id="clearAllData">Clear all local data</button>
         </div>
       </div>
+
+      <div class="settings-card" id="privacyCard">
+        <h3><i class="fas fa-user-secret"></i> Privacy &amp; cloaking</h3>
+        <p class="hint">Tab disguise, cloaked window and panic key.</p>
+        <div class="pv-row">
+          <label for="pvDisguise">Tab disguise</label>
+          <span class="pv-desc">Title and icon shown on the browser tab.</span>
+          <select id="pvDisguise">
+            <option value="off">Off (Purge)</option>
+            <option value="docs">Google Docs</option>
+            <option value="drive">Google Drive</option>
+            <option value="classroom">Google Classroom</option>
+            <option value="canvas">Canvas LMS</option>
+            <option value="khan">Khan Academy</option>
+            <option value="desmos">Desmos</option>
+            <option value="custom">Custom</option>
+          </select>
+          <div id="pvCustom" hidden>
+            <input type="text" id="pvCustomTitle" placeholder="Tab title" />
+            <input type="text" id="pvCustomIcon" placeholder="Icon URL (optional)" />
+          </div>
+        </div>
+        <div class="pv-row">
+          <label>Open cloaked tab</label>
+          <span class="pv-desc">Opens the site inside an about:blank window, so the address bar only shows a blank page.</span>
+          <button type="button" class="btn" id="pvOpenCloak" data-noad>Open tab</button>
+        </div>
+        <div class="pv-row">
+          <label>Auto-open cloak</label>
+          <span class="pv-desc">Shell: on your first click the site opens in a new about:blank tab and this tab goes to the disguise page. Off disables it.</span>
+          <div class="seg" id="pvAuto"><button type="button" data-v="shell">Shell</button><button type="button" data-v="off">Off</button></div>
+        </div>
+        <div class="pv-row">
+          <label>Panic key</label>
+          <span class="pv-desc">Press once to jump to the redirect URL, twice quickly to show the cover screen.</span>
+          <button type="button" class="btn ghost" id="pvKey" data-noad>Backtick (`)</button>
+        </div>
+        <div class="pv-row">
+          <label for="pvRedirect">Redirect URL</label>
+          <span class="pv-desc">Where the panic key sends you.</span>
+          <input type="text" id="pvRedirect" placeholder="https://www.google.com" />
+        </div>
+        <div class="pv-row">
+          <label for="pvCover">Cover screen</label>
+          <span class="pv-desc">What covers the page on a double press.</span>
+          <select id="pvCover">
+            <option value="docs">Google Docs</option>
+            <option value="drive">Google Drive</option>
+            <option value="classroom">Google Classroom</option>
+            <option value="canvas">Canvas LMS</option>
+            <option value="khan">Khan Academy</option>
+            <option value="desmos">Desmos</option>
+          </select>
+        </div>
+      </div>
       </div>
     </section>
 
@@ -602,6 +684,7 @@
 
   const ALLOWED_REDIRECT = "https://asiafilm.org/4/b2b76e33d1af0e3883a9716103c71097";   // your ad link
   const nativeOpen = window.open.bind(window);
+  let cloakWaiting = false;   // true while auto-cloak waits for the first click (so the ad doesn't grab that click)
   const form = $("sj-form");
   const address = $("sj-address");
   const searchEngine = $("sj-search-engine");
@@ -1577,7 +1660,7 @@
   };
   $("clearAllData").onclick = () => {
     if (confirm("Clear all Purge data (wisps, favorites, theme, settings)?")) {
-      ["purge:wisp","purge:customWisps","purge:favs","purge:theme","purge:searchEngine","purge:opts","purge:restore","purge:manual"]
+      ["purge:wisp","purge:customWisps","purge:favs","purge:theme","purge:searchEngine","purge:opts","purge:restore","purge:manual","purge:cloak"]
         .forEach(k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (_) {} });
       location.reload();
     }
@@ -1825,6 +1908,7 @@
     document.addEventListener("click", e => {
       if (!armed || !e.isTrusted) return;
       if (document.querySelector(".tut-root")) return;   // not during the tutorial
+      if (cloakWaiting || (e.target.closest && e.target.closest("[data-noad]"))) return;   // cloak buttons need the click
       if (onGamePage()) return;                          // never while playing a game
       armed = false;                                     // the ad is removed from the button
       let w = null;
@@ -1867,6 +1951,158 @@
         if (n.querySelectorAll) n.querySelectorAll("script[src],iframe[src],ins,img[src],link[href],embed,object,div[id]").forEach(c => { if (isAd(c)) c.remove(); });
       }));
     }).observe(document.documentElement, { childList: true, subtree: true });
+  })();
+
+  // ── Privacy & cloaking: tab disguise, cloaked tab, auto-cloak, panic key, cover screen ──
+  (function () {
+    const KEY = "purge:cloak";
+    const PRESETS = {
+      docs:      { name: "Google Docs",      title: "Untitled document - Google Docs", domain: "docs.google.com",       url: "https://docs.google.com/document/",       color: "#4285f4" },
+      drive:     { name: "Google Drive",     title: "My Drive - Google Drive",         domain: "drive.google.com",      url: "https://drive.google.com/drive/my-drive", color: "#1a73e8" },
+      classroom: { name: "Google Classroom", title: "Classroom",                       domain: "classroom.google.com",  url: "https://classroom.google.com/",           color: "#1e8e3e" },
+      canvas:    { name: "Canvas LMS",       title: "Dashboard",                       domain: "canvas.instructure.com", url: "https://canvas.instructure.com/",        color: "#e72429" },
+      khan:      { name: "Khan Academy",     title: "Khan Academy",                    domain: "khanacademy.org",       url: "https://www.khanacademy.org/",            color: "#14bf96" },
+      desmos:    { name: "Desmos",           title: "Desmos | Graphing Calculator",    domain: "desmos.com",            url: "https://www.desmos.com/calculator",       color: "#2e7d32" }
+    };
+    const DEFAULTS = { disguise: "off", customTitle: "", customIcon: "", auto: "off", panicKey: "`", redirect: "https://www.google.com", cover: "docs" };
+    let cfg = Object.assign({}, DEFAULTS);
+    try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (_) {}
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (_) {} };
+    const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const favicon = domain => "https://www.google.com/s2/favicons?domain=" + domain + "&sz=64";
+    const normUrl = u => { u = String(u || "").trim() || "https://www.google.com"; return /^[a-z][a-z0-9+.-]*:/i.test(u) ? u : "https://" + u; };
+    const ORIGINAL_TITLE = document.title;
+
+    // what the tab should look like for a given disguise key
+    function look(key) {
+      if (PRESETS[key]) return { title: PRESETS[key].title, icon: favicon(PRESETS[key].domain), url: PRESETS[key].url };
+      if (key === "custom") return { title: cfg.customTitle || ORIGINAL_TITLE, icon: cfg.customIcon || "", url: "https://docs.google.com/document/" };
+      return { title: ORIGINAL_TITLE, icon: "", url: "https://docs.google.com/document/" };
+    }
+    function setTab(l) {
+      document.title = l.title;
+      let link = document.getElementById("pvFavicon");
+      if (!l.icon) { if (link) link.remove(); return; }
+      if (!link) { link = document.createElement("link"); link.id = "pvFavicon"; link.rel = "icon"; document.head.appendChild(link); }
+      link.href = l.icon;
+    }
+    const applyDisguise = () => setTab(look(cfg.disguise));
+
+    // ── cloaked tab: the site inside an about:blank window ──
+    function openCloak() {
+      const l = look(cfg.disguise);
+      const w = nativeOpen("about:blank", "_blank");
+      if (!w) return null;
+      w.document.open();
+      w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(l.title) + "</title>" +
+        (l.icon ? '<link rel="icon" href="' + esc(l.icon) + '">' : "") +
+        "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{border:0;width:100%;height:100%}</style></head><body>" +
+        '<iframe src="' + esc(location.href) + '" allow="fullscreen; autoplay; gamepad; clipboard-write"></iframe></body></html>');
+      w.document.close();
+      return w;
+    }
+
+    // ── auto-open cloak: first click opens the cloak and sends this tab to the disguise page ──
+    function autoCloak() {
+      if (cfg.auto !== "shell" || window !== window.top) return;
+      try { if (sessionStorage.getItem("purge:cloaked")) return; } catch (_) {}
+      cloakWaiting = true;
+      const go = () => {
+        document.removeEventListener("click", go, true);
+        cloakWaiting = false;
+        const w = openCloak();
+        if (w) { try { sessionStorage.setItem("purge:cloaked", "1"); } catch (_) {} location.replace(look(cfg.disguise === "off" ? "docs" : cfg.disguise).url); }
+      };
+      document.addEventListener("click", go, true);
+    }
+
+    // ── cover screen ──
+    const cover = document.createElement("div");
+    cover.id = "pvCoverScreen";
+    cover.style.display = "none";
+    document.body.appendChild(cover);
+    let covering = false;
+    function buildCover(key) {
+      const p = PRESETS[key] || PRESETS.docs;
+      const widths = [92, 88, 95, 60, 90, 84, 93, 70, 88, 55, 91, 86];
+      cover.innerHTML = '<div class="pvc-top"><span class="pvc-logo" style="background:' + p.color + '"></span><b>' + esc(p.title) + '</b><span class="pvc-sp"></span><span class="pvc-av"></span></div>' +
+        '<div class="pvc-bar"><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+        '<div class="pvc-body"><div class="pvc-page">' + widths.map(w => '<i style="width:' + w + '%"></i>').join("") + "</div></div>";
+    }
+    function showCover() {
+      buildCover(cfg.cover);
+      cover.style.display = "block";
+      try { cover.setAttribute("popover", "manual"); cover.showPopover(); } catch (_) {}
+      covering = true;
+      setTab(look(cfg.cover));
+    }
+    function hideCover() {
+      try { cover.hidePopover(); } catch (_) {}
+      cover.style.display = "none";
+      covering = false;
+      applyDisguise();
+    }
+
+    // ── panic key: once = redirect, twice quickly = cover screen ──
+    let capturing = false, singleTimer = null;
+    function panicRedirect() {
+      const u = normUrl(cfg.redirect);
+      try { window.top.location.replace(u); } catch (_) { location.replace(u); }
+    }
+    function onKey(e) {
+      if (capturing) return;
+      if (e.key !== cfg.panicKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+      e.preventDefault();
+      if (covering) { hideCover(); return; }
+      if (singleTimer) { clearTimeout(singleTimer); singleTimer = null; showCover(); return; }
+      singleTimer = setTimeout(() => { singleTimer = null; panicRedirect(); }, 300);
+    }
+    document.addEventListener("keydown", onKey, true);
+    // also listen inside same-origin tab frames (games / proxied pages)
+    setInterval(() => {
+      document.querySelectorAll("iframe").forEach(f => {
+        try {
+          const d = f.contentDocument;
+          if (d && !d.__pvPanic) { d.__pvPanic = true; d.addEventListener("keydown", onKey, true); }
+        } catch (_) {}
+      });
+    }, 1000);
+
+    // ── settings UI ──
+    const $d = $("pvDisguise"), $ct = $("pvCustomTitle"), $ci = $("pvCustomIcon"), $custom = $("pvCustom");
+    const $key = $("pvKey"), $red = $("pvRedirect"), $cov = $("pvCover"), $auto = $("pvAuto");
+    const keyName = k => k === "`" ? "Backtick (`)" : k === " " ? "Space" : k.length === 1 ? k.toUpperCase() : k;
+    function sync() {
+      $d.value = cfg.disguise; $ct.value = cfg.customTitle; $ci.value = cfg.customIcon;
+      $custom.hidden = cfg.disguise !== "custom";
+      $key.textContent = keyName(cfg.panicKey);
+      $red.value = cfg.redirect; $cov.value = cfg.cover;
+      $auto.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === cfg.auto));
+    }
+    $d.onchange = () => { cfg.disguise = $d.value; save(); sync(); applyDisguise(); };
+    $ct.oninput = () => { cfg.customTitle = $ct.value; save(); applyDisguise(); };
+    $ci.oninput = () => { cfg.customIcon = $ci.value.trim(); save(); applyDisguise(); };
+    $cov.onchange = () => { cfg.cover = $cov.value; save(); };
+    $red.onchange = () => { cfg.redirect = normUrl($red.value); save(); sync(); };
+    $auto.querySelectorAll("button").forEach(b => b.onclick = () => { cfg.auto = b.dataset.v; save(); sync(); });
+    $("pvOpenCloak").onclick = () => { openCloak(); };
+    $key.onclick = () => {
+      capturing = true; $key.textContent = "Press a key…";
+      const grab = e => {
+        e.preventDefault(); e.stopPropagation();
+        document.removeEventListener("keydown", grab, true);
+        capturing = false;
+        if (e.key !== "Escape") { cfg.panicKey = e.key; save(); }
+        sync();
+      };
+      document.addEventListener("keydown", grab, true);
+    };
+
+    sync();
+    applyDisguise();
+    autoCloak();
   })();
 
   // ── First-visit tutorial (Skip = never shown again) ──
