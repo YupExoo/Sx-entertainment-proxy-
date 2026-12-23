@@ -600,14 +600,8 @@
 
   const $ = (id) => document.getElementById(id);
 
-  // ── Redirect lock: the ONLY address Purge will ever send a visitor to is the ad link ──
-  const ALLOWED_REDIRECT = "https://asiafilm.org/4/b2b76e33d1af0e3883a9716103c71097";
+  const ALLOWED_REDIRECT = "https://asiafilm.org/4/b2b76e33d1af0e3883a9716103c71097";   // your ad link
   const nativeOpen = window.open.bind(window);
-  window.open = function (u) {                       // popups from games/pages are refused, except the ad link
-    return String(u) === ALLOWED_REDIRECT ? nativeOpen.apply(window, arguments) : null;
-  };
-  // frames can't navigate the Purge page away and can't pop up windows
-  const PROXY_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-modals allow-downloads allow-orientation-lock allow-presentation";
   const form = $("sj-form");
   const address = $("sj-address");
   const searchEngine = $("sj-search-engine");
@@ -817,7 +811,6 @@
     await ensureController();
 
     if (!tab.frame) {
-      tab.iframe.setAttribute("sandbox", PROXY_SANDBOX);   // no top-navigation redirects, no popups
       tab.frame = controller.createFrame(tab.iframe);
       if (!tab.frame) throw new Error("createFrame returned null");
     }
